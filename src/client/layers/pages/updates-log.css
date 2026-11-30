@@ -231,6 +231,8 @@
 .log-quote span { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.18em; color: var(--faint); }
 
 html[data-theme='light'] .log-page { --log-date: #a06b00; --log-date-soft: rgba(160, 107, 0, 0.62); --upd-ink: var(--text); }
+html[data-theme='light'] .log-sum { color: #3f4d61; }
+html[data-theme='light'] .log-points li { color: #37465a; }
 html[data-theme='light'] .log-card { background: rgba(255, 255, 255, 0.7); box-shadow: 0 10px 30px rgba(8, 34, 58, 0.07); }
 html[data-theme='light'] .log-item:hover .log-card { background: rgba(255, 255, 255, 0.9); }
 html[data-theme='light'] .log-axis i { background: #f6f3ec; }

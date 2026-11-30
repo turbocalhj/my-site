@@ -54,7 +54,7 @@ const NAV = [
   },
   { key: 'messages', en: 'MESSAGES', label: '留言', file: 'messages/index.html' },
   { key: 'moments', en: 'MOMENTS', label: '说说', file: 'moments/index.html' },
-  { key: 'updates', en: 'UPDATES', label: '更新', file: 'updates.html' },
+  { key: 'updates', en: 'UPDATES', label: '日志', file: 'updates.html' },
 ];
 
 const WAVES = `<svg class="waves" xmlns="http://www.w3.org/2000/svg" viewBox="0 24 150 28" preserveAspectRatio="none">
