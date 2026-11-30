@@ -7,6 +7,12 @@ description: 为 TURBO SPARK 增加内容模块：学习教程分页、游戏成
 
 > 图层路径约定：`base/`、`effects/`、`modules/`、`pages/`、`account/`，新建图层必须放进对应分类。
 
+## 内容关联与图谱（relations / graph）
+
+- 构建期：`src/core/relations.js` 扫描双链（排除代码块）、计算反链/相关笔记/项目技术栈映射，并输出固定坐标图谱；`build.js` 在项目装配后调用。
+- 页面：笔记页 `noteRelationBlock`、项目页 `projectRelationBlock`；`/graph/` 由 `graphPage(ctx)` 输出，`src/client/graph.js` 负责 Canvas 交互。
+- 样式：`pages/relations.css`、`pages/graph.css`；图谱页 `section: 'knowledge'`，图谱与评论样式只在知识库 section 加载。
+
 ## 学习路线（tutorials）
 
 - 数据：不再维护独立教程 JSON；`build.js` 从知识库分区与索引笔记的双链顺序生成 `ctx.learningPaths`，每条路线含总览、入门/进阶/实践步骤与引用笔记。

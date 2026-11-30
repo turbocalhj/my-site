@@ -1,6 +1,6 @@
 # TURBO SPARK · 个人站点
 
-一个把工程实践整理成网站的个人项目：项目档案记录交付过程与工程决策，知识库沉淀技术主线与方法，游戏与电竞作为兴趣旁支。整站静态生成、离线可用，构建产物 156 个 HTML 页面。
+一个把工程实践整理成网站的个人项目：项目档案记录交付过程与工程决策，知识库沉淀技术主线与方法，游戏与电竞作为兴趣旁支。整站静态生成、离线可用，构建产物 162 个 HTML 页面。
 
 它同时也是我对「内容如何变成产品」的一次完整实践——从解析、渲染、检索，到主题、动效、部署与发布流程，全部自己实现。
 
@@ -54,6 +54,7 @@
 - **v1.1.0 平台化**：加入零依赖账号体系与后台（注册登录、留言收件箱、配置更新、触发重建）；导航改为单行悬浮分组与移动抽屉；新增 ACG 分区与 GitHub 式项目索引；主题跟随系统并用 View Transition 切换；字体子集化把 2.0 MB 压到 486 KB。
 - **v1.1.1 视觉校准**：修复浅色主题下首页玻璃卡白字白底，明确「深色主视觉上的卡片固定深色」这条约束。
 - **v1.2.0 背景重构**：把首页背景视频换成从视频中提取的 1920×1080 关键帧，全站固定背景；首页完整清晰，内页统一模糊压暗，明暗主题各有一套蒙版。
+- **v1.3.0 内容网络**：笔记页新增反向链接与相关推荐，项目页把技术栈映射回知识库，新增 `/graph/` 内容图谱；占位教程替换为 12 条由知识库生成的学习路线；补纯静态部署、vault 同步、GitHub Actions、Giscus / Cloudflare 配置位与按页图层裁剪。
 
 每次合并都记录在 [开发日志](docs/devlog.md)，正式版本在 [CHANGELOG](CHANGELOG.md) 中按 SemVer 归档并打 tag。
 
@@ -70,9 +71,35 @@ npm run dev        # 构建 + 本地服务 → http://localhost:5173
 | `npm run serve` | 只起静态服务器（零依赖） |
 | `npm run check` | 审计全部产物的内链、页内锚点与静态资产 |
 | `npm run refresh` | 重新抓取 GitHub 元数据与 README 快照 |
-| `npm run api` | 可选：启动账号与后台接口（8787） |
+| `npm run updates` | 从开发日志生成更新公告草稿（`-- --write` 合并） |
+| `npm run vault` | 同步 Obsidian 知识库到 `.vault/`（已 gitignore） |
+| `npm run api` | 可选：启动账号与后台接口（5173，可用 `PORT` 覆盖） |
 
-当前 `npm run check` 覆盖 156 个页面、21,017 条链接，全部可达。
+当前 `npm run check` 覆盖 162 个页面、24,250 条链接，全部可达。
+
+## 部署模式与知识库
+
+- **混合模式（默认）**：`npm run dev` 同时启动静态站与账号 / 留言 API；`npm run dev:static` 只起静态服务。
+- **纯静态模式**：`SITE_STATIC=1 npm run build`。不生成账号、登录与后台页面，不注入登录入口，留言页显示静态部署提示；GitHub Pages 使用这一模式。
+- 知识库默认读取 `data/profile.json` 的 `vault` 绝对路径。换机器或 CI 时：
+
+```bash
+npm run vault                 # 同步到 .vault/（已 gitignore）
+SITE_VAULT=.vault npm run build
+```
+
+`.github/workflows/deploy.yml` 会在构建前检查 `SITE_VAULT`（默认 `vault`）。CI 需要把私有 Obsidian 仓库挂为 submodule，或提前同步到该目录；缺少目录会明确失败。启用 Pages 时把仓库 Pages Source 切到 GitHub Actions。
+
+## 可选集成
+
+`data/profile.json` 的 `integrations` 默认全部关闭：
+
+| 能力 | 配置 | 说明 |
+|---|---|---|
+| 笔记评论 | `integrations.giscus` | 填 `repoId` / `categoryId` 并设 `enabled: true`；需在仓库开启 Discussions 并安装 giscus app。笔记页底部出现评论，主题跟随站点明暗。 |
+| 访问统计 | `integrations.analytics` | `provider` 设为 `cloudflare` 并填 `token`；构建时注入 Cloudflare Web Analytics，不填不加载。 |
+
+更新公告由 `npm run updates` 从 `docs/devlog.md` 生成草稿；确认后运行 `npm run updates -- --write` 合并到 `data/updates.json`。
 
 ## 目录结构
 

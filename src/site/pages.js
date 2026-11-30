@@ -502,6 +502,23 @@ export function notePage(ctx, note, rendered) {
     ? `<a class="note-project" href="${project.pageHref}"><span>所属项目</span><b>${escapeHtml(project.display)}</b><i aria-hidden="true">→</i></a>`
     : '';
   const nav = noteNav(ctx, note);
+  const giscus = ctx.profile.integrations?.giscus || {};
+  const giscusReady = !!(giscus.enabled && giscus.repoId && giscus.categoryId);
+  const comments = giscusReady ? `<section class="comments" id="comments">
+  <header class="comments-head"><h2>评论</h2><span>GISCUS · GITHUB DISCUSSIONS</span></header>
+  <div class="giscus" id="giscus-thread"></div>
+  <script type="application/json" id="giscus-config">${JSON.stringify({
+    repo: giscus.repo,
+    repoId: giscus.repoId,
+    category: giscus.category || '',
+    categoryId: giscus.categoryId,
+    mapping: giscus.mapping || 'pathname',
+    strict: giscus.strict || '0',
+    reactionsEnabled: giscus.reactionsEnabled || '1',
+    inputPosition: giscus.inputPosition || 'top',
+    lang: giscus.lang || 'zh-CN',
+  }).replace(/</g, '\\u003c')}</script>
+</section>` : '';
   const content = `
 <article class="note">
   <header class="note-head">
@@ -514,6 +531,7 @@ export function notePage(ctx, note, rendered) {
   <div class="prose">${rendered.html}</div>
   ${noteRelationBlock(ctx, note)}
   ${nav}
+  ${comments}
 </article>`;
   const plainText = (rendered.sections.find((s) => s.t)?.t || '').replace(/\s+/g, ' ').trim();
   return renderPageWrap(ctx, {
@@ -525,6 +543,7 @@ export function notePage(ctx, note, rendered) {
     toc: rendered.toc,
     breadcrumb: `${folderCrumb}<span>/</span><span class="crumb-current">${escapeHtml(note.base)}</span>`,
     bodyClass: 'page-note',
+    scripts: giscusReady ? [ctx.url('assets', 'giscus.js')] : [],
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
@@ -1012,14 +1031,12 @@ export function achievementsPage(ctx) {
 }
 
 export function messagesPage(ctx) {
-  const content = `
-<section class="page-head messages-head">
-  <p class="eyebrow">SAY HELLO / MESSAGES</p>
-  <h1>留言<span class="dot">.</span></h1>
-  <p class="page-sub">这里会把所有留言汇总到一起，欢迎在这里留言交流。昵称必填，邮箱不会公开，支持预览后再发送。</p>
-</section>
-<div class="messages-layout">
-  <section class="msg-panel msg-list-panel" aria-labelledby="msg-list-title">
+  const listPanel = ctx.staticMode
+    ? `<section class="msg-panel msg-list-panel" aria-labelledby="msg-list-title">
+    <header class="msg-panel-head"><div><h2 id="msg-list-title">全站留言</h2><p class="msg-count">静态部署</p></div></header>
+    <p class="msg-empty">当前为纯静态部署，留言列表由 server/ 接口提供。部署 <code>npm run api</code> 后即可启用。</p>
+  </section>`
+    : `<section class="msg-panel msg-list-panel" aria-labelledby="msg-list-title">
     <header class="msg-panel-head">
       <div><h2 id="msg-list-title">全站留言</h2><p class="msg-count" id="msg-count">加载中…</p></div>
       <div class="msg-tabs" role="group" aria-label="留言排序">
@@ -1028,8 +1045,16 @@ export function messagesPage(ctx) {
       </div>
     </header>
     <div class="msg-list" id="msg-list" aria-live="polite"><p class="msg-empty">正在加载留言…</p></div>
-  </section>
-  <section class="msg-panel msg-form-panel" aria-labelledby="msg-form-title">
+  </section>`;
+  const formPanel = ctx.staticMode
+    ? `<section class="msg-panel msg-form-panel" aria-labelledby="msg-form-title">
+    <header class="msg-panel-head"><div><h2 id="msg-form-title">留言区</h2><p>当前为纯静态部署，提交接口未启用。</p></div></header>
+    <div class="msg-static">
+      <p>留言需要 Node 服务端的 <code>/api/messages</code>；纯静态托管时可以到 GitHub 仓库开 Issue。</p>
+      <a class="btn" href="${escapeHtml(ctx.profile.github)}/issues" target="_blank" rel="noopener">GitHub Issues ↗</a>
+    </div>
+  </section>`
+    : `<section class="msg-panel msg-form-panel" aria-labelledby="msg-form-title">
     <header class="msg-panel-head"><div><h2 id="msg-form-title">留言区</h2><p>昵称必填，邮箱不会公开。支持预览后再发送。</p></div></header>
     <form class="msg-form" id="message-form" novalidate>
       <div class="msg-fields">
@@ -1042,8 +1067,14 @@ export function messagesPage(ctx) {
       <div class="msg-actions"><p class="msg-status" id="msg-status" role="status"></p><button type="button" class="msg-btn msg-btn-ghost" id="msg-preview">预览</button><button type="submit" class="msg-btn msg-btn-primary" id="msg-send">发送 <span aria-hidden="true">↗</span></button></div>
       <div class="msg-preview-box" id="msg-preview-box" hidden></div>
     </form>
-  </section>
-</div>`;
+  </section>`;
+  const content = `
+<section class="page-head messages-head">
+  <p class="eyebrow">SAY HELLO / MESSAGES</p>
+  <h1>留言<span class="dot">.</span></h1>
+  <p class="page-sub">这里会把所有留言汇总到一起，欢迎在这里留言交流。昵称必填，邮箱不会公开，支持预览后再发送。</p>
+</section>
+<div class="messages-layout">${listPanel}${formPanel}</div>`;
 
   return renderPageWrap(ctx, {
     title: '留言 · ' + ctx.profile.site.title,

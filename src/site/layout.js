@@ -18,6 +18,41 @@ const LAYER_FILES = listLayerFiles(LAYER_DIR);
 const LAYER_CSS = LAYER_FILES.filter((f) => f.endsWith('.css'));
 const LAYER_JS = LAYER_FILES.filter((f) => f.endsWith('.js'));
 
+/** 页面专属层白名单；基础层、动效层与账号导航保持全站加载。 */
+const PAGE_LAYER_SECTIONS = {
+  'account.css': ['account', 'login', 'register', 'admin'],
+  'account.js': ['account'],
+  'acg.css': ['acg'],
+  'acg.js': ['acg'],
+  'index-table.css': ['projects'],
+  'messages.css': ['messages'],
+  'messages.js': ['messages'],
+  'moments.css': ['moments'],
+  'moments.js': ['moments'],
+  'private.css': ['private'],
+  'updates.css': ['updates'],
+  'updates-log.css': ['updates'],
+  'updates.js': ['updates'],
+  'relations.css': ['knowledge', 'projects'],
+  'graph.css': ['knowledge'],
+  'comments.css': ['knowledge'],
+};
+const MODULE_LAYER_SECTIONS = {
+  'achievements.css': ['achievements'],
+  'achievements.js': ['achievements'],
+  'esports-liquipedia.css': ['esports'],
+  'tutorials.css': ['home', 'tutorials'],
+  'tutorials-reveal.js': ['home', 'tutorials'],
+  'learning-paths.css': ['tutorials'],
+};
+function layerAllowed(file, section) {
+  const parts = file.split('/');
+  const name = parts[parts.length - 1];
+  if (parts[0] === 'pages' && PAGE_LAYER_SECTIONS[name]) return PAGE_LAYER_SECTIONS[name].includes(section);
+  if (parts[0] === 'modules' && MODULE_LAYER_SECTIONS[name]) return MODULE_LAYER_SECTIONS[name].includes(section);
+  return true;
+}
+
 export function urlJoin(...parts) {
   const joined = parts
     .map((p) => String(p).replace(/^\/+|\/+$/g, ''))
@@ -71,6 +106,13 @@ export function renderPage({ ctx, title, desc, section, content, sidebar, toc, b
   const { url } = ctx;
   const assetVersion = (rel) => (ctx.assetVersion ? ctx.assetVersion(rel) : '0');
   const pageHref = (file) => url(file.split('/').filter(Boolean));
+  const layerFiles = LAYER_FILES.filter((f) => (!ctx.staticMode || !f.startsWith('account/')) && layerAllowed(f, section));
+  const layerCss = layerFiles.filter((f) => f.endsWith('.css'));
+  const layerJs = layerFiles.filter((f) => f.endsWith('.js'));
+  const analytics = ctx.profile.integrations?.analytics || {};
+  const analyticsHtml = analytics.provider === 'cloudflare' && analytics.token
+    ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${JSON.stringify({ token: analytics.token }).replace(/</g, '\\u003c')}'></script>`
+    : '';
   const nav = NAV.map((n) => {
     if (!n.children) {
       const active = n.key === section;
@@ -89,7 +131,7 @@ export function renderPage({ ctx, title, desc, section, content, sidebar, toc, b
       </div>
     </div>`;
   }).join('') + `<a class="nav-link nav-ext" href="${escapeHtml(ctx.profile.github)}" target="_blank" rel="noopener"><span class="nav-cn">GitHub<span class="nav-ext-arrow" aria-hidden="true">↗</span></span></a>` +
-  `<a class="nav-link nav-auth" href="${pageHref('login.html')}" data-auth-login><span class="nav-cn">登录</span></a>` +
+  (ctx.staticMode ? '' : `<a class="nav-link nav-auth" href="${pageHref('login.html')}" data-auth-login><span class="nav-cn">登录</span></a>` +
   `<div class="nav-account" data-auth-account hidden>
     <button class="nav-account-trigger" type="button" aria-haspopup="true" aria-expanded="false">
       <img class="nav-account-avatar" data-auth-avatar alt="" width="24" height="24">
@@ -101,7 +143,7 @@ export function renderPage({ ctx, title, desc, section, content, sidebar, toc, b
       <a class="nav-account-item" role="menuitem" href="${pageHref('admin.html')}" data-auth-admin-link>后台管理 <span>ADMIN</span></a>
       <button class="nav-account-item nav-account-logout" type="button" role="menuitem" data-auth-logout>退出登录 <span>LOGOUT</span></button>
     </div>
-  </div>`;
+  </div>`);
 
   const mobileNav = NAV.map((n) => {
     if (!n.children) {
@@ -110,13 +152,13 @@ export function renderPage({ ctx, title, desc, section, content, sidebar, toc, b
     const kids = n.children.map((c) => `<a class="nav-panel-sub" href="${pageHref(c.file)}"><b>${c.label}</b><em>${c.en}</em></a>`).join('');
     return `<div class="nav-panel-group"><a class="nav-panel-k" href="${pageHref(n.file)}">${n.label} / ${n.en} ↗</a>${kids}</div>`;
   }).join('') + `<a class="nav-panel-link" href="${escapeHtml(ctx.profile.github)}" target="_blank" rel="noopener"><span>GitHub</span><em>↗</em></a>` +
-  `<a class="nav-panel-link nav-auth" href="${pageHref('login.html')}" data-auth-login><span>登录</span><em>LOGIN</em></a>` +
+  (ctx.staticMode ? '' : `<a class="nav-panel-link nav-auth" href="${pageHref('login.html')}" data-auth-login><span>登录</span><em>LOGIN</em></a>` +
   `<div class="nav-panel-account" data-auth-account hidden>
     <div class="nav-panel-user"><img class="nav-account-avatar" data-auth-avatar alt="" width="28" height="28"><span data-auth-name>账号</span></div>
     <a class="nav-panel-sub" href="${pageHref('account.html')}"><b>个人中心</b><em>ACCOUNT</em></a>
     <a class="nav-panel-sub" href="${pageHref('admin.html')}" data-auth-admin-link><b>后台管理</b><em>ADMIN</em></a>
     <button class="nav-panel-sub nav-panel-logout" type="button" data-auth-logout><b>退出登录</b><em>LOGOUT</em></button>
-  </div>`;
+  </div>`);
 
   const tocHtml = toc && toc.length
     ? `<aside class="toc" aria-label="目录"><div class="toc-title">本页目录</div><nav class="toc-list">${toc
@@ -163,7 +205,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 <link rel="icon" href="${url('assets', 'p3r', 'favicon.ico')}" sizes="any">
 <link rel="preload" as="image" href="${url('assets', 'global-bg.jpg')}?v=${assetVersion('src/assets/global-bg.jpg')}" fetchpriority="high">
 <link rel="stylesheet" href="${url('assets', 'app.css')}?v=${assetVersion('src/client/app.css')}">
-${layers ? LAYER_CSS.map((f) => `<link rel="stylesheet" href="${url('assets', 'layers', ...f.split('/'))}?v=${assetVersion('src/client/layers/' + f)}">`).join('\n') : ''}
+${layers ? layerCss.map((f) => `<link rel="stylesheet" href="${url('assets', 'layers', ...f.split('/'))}?v=${assetVersion('src/client/layers/' + f)}">`).join('\n') : ''}
 <link rel="preload" href="${url('assets', 'fonts', 'Urbanist-Variable.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${url('assets', 'fonts', 'NotoSansSC-subset.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="${url('manifest.webmanifest')}">
@@ -244,8 +286,9 @@ ${section === 'games' || section === 'esports' ? '<canvas class="hero-particles"
 </div>
 <button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部">↑</button>
 <script src="${url('assets', 'app.js')}?v=${assetVersion('src/client/app.js')}" defer></script>
-${layers ? LAYER_JS.map((f) => `<script src="${url('assets', 'layers', ...f.split('/'))}?v=${assetVersion('src/client/layers/' + f)}" defer></script>`).join('\n') : ''}
+${layers ? layerJs.map((f) => `<script src="${url('assets', 'layers', ...f.split('/'))}?v=${assetVersion('src/client/layers/' + f)}" defer></script>`).join('\n') : ''}
 ${scripts.map((s) => `<script src="${s}" defer></script>`).join('\n')}
+${analyticsHtml}
 </body>
 </html>`;
 }

@@ -2,6 +2,28 @@
 
 本项目从 v1.1.0 起遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 与 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；正式版本在合并 main 后打 `vX.Y.Z` tag。
 
+## [1.3.0] - 2026-11-30
+
+### Added
+
+- 内容关联：笔记页「继续阅读」包含相关笔记、反向链接与关联项目；项目页按技术栈与标签映射相关笔记，全部在构建期生成。
+- `/graph/` 内容图谱：93 篇笔记、13 个项目、812 条双链，Canvas 支持缩放、拖拽、筛选与点击跳转。
+- 学习路线：原 120 条占位教程替换为 12 条由知识库分区与索引双链生成的真实路线，覆盖 66 篇笔记。
+- 工程能力：`SITE_STATIC` 纯静态构建、`SITE_VAULT` 知识库路径、`npm run vault` 同步脚本、GitHub Actions 部署工作流。
+- 可选集成：Giscus 评论与 Cloudflare Web Analytics 配置位（默认关闭）。
+- 安全与性能：`serve.js` / `server/index.js` 增加 CSP 与 Permissions-Policy；页面级图层按 section 裁剪，首页样式从 19 个降到 9 个、脚本从 13 个降到 8 个。
+- `npm run updates` 从开发日志生成更新公告草稿。
+
+### Changed
+
+- 导航「更新」改为「日志」；教程页与首页区块改为「学习路线」。
+- 浅色主题下日志页正文、学习路线卡片与图谱节点提高对比度。
+
+### Removed
+
+- `data/tutorials.json`、`scripts/gen-tutorials.js` 与教程分页产物。
+- 无关页面不再加载页面专属 CSS/JS。
+
 ## [1.2.1] - 2026-11-27
 
 ### Changed

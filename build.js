@@ -71,8 +71,13 @@ function readJson(rel, fallback) {
 
 // ---------- 知识库 ----------
 const redact = createRedactor(profile.privacy);
-const rawNotes = loadVault(path.resolve(profile.vault));
-if (!rawNotes.length) throw new Error(`知识库为空：${profile.vault}`);
+const STATIC_MODE = process.env.SITE_STATIC === '1' || profile.deployMode === 'static';
+const VAULT_PATH = process.env.SITE_VAULT || profile.vault;
+if (!fs.existsSync(path.resolve(VAULT_PATH))) {
+  throw new Error(`知识库目录不存在：${VAULT_PATH}。请设置 SITE_VAULT，或修正 data/profile.json 的 vault。`);
+}
+const rawNotes = loadVault(path.resolve(VAULT_PATH));
+if (!rawNotes.length) throw new Error(`知识库为空：${VAULT_PATH}`);
 const privateNotes = rawNotes.filter((n) => isPrivateNote(n, profile.privacy));
 const privateLink = createLinkIndex(privateNotes);
 const privateById = new Map(privateNotes.map((n) => [n.id, n]));
@@ -119,6 +124,7 @@ const engine = createEngine({
 });
 ctx.engine = engine;
 ctx.version = pkg.version;
+ctx.staticMode = STATIC_MODE;
 
 /** 资源内容指纹：给 app.css / app.js / 图层加 ?v=，改版后不会被浏览器旧缓存挡住。 */
 const assetVersions = new Map();
@@ -458,15 +464,18 @@ writeFile(path.join('esports', 'index.html'), esportsPage(ctx));
 writeFile(path.join('tutorials', 'index.html'), tutorialsPage(ctx));
 writeFile(path.join('achievements', 'index.html'), achievementsPage(ctx));
 writeFile(path.join('messages', 'index.html'), messagesPage(ctx));
-writeFile('account.html', accountPage(ctx), { noindex: true });
+
 writeFile(path.join('links', 'index.html'), linksPage(ctx));
 writeFile(path.join('moments', 'index.html'), momentsPage(ctx));
 writeFile(path.join('acg', 'index.html'), acgPage(ctx));
 writeFile('private.html', privatePage(ctx));
 writeFile('updates.html', updatesPage(ctx));
-writeFile('login.html', authPage(ctx, 'login'), { noindex: true });
-writeFile('register.html', authPage(ctx, 'register'), { noindex: true });
-writeFile('admin.html', adminPage(ctx), { noindex: true });
+if (!STATIC_MODE) {
+  writeFile('account.html', accountPage(ctx), { noindex: true });
+  writeFile('login.html', authPage(ctx, 'login'), { noindex: true });
+  writeFile('register.html', authPage(ctx, 'register'), { noindex: true });
+  writeFile('admin.html', adminPage(ctx), { noindex: true });
+}
 writeFile('404.html', notFoundPage(ctx), { noindex: true });
 
 writeFile(path.join('assets', 'search-index.json'), JSON.stringify({
@@ -480,7 +489,7 @@ const minifyAsset = (file, loader) => esbuild.transformSync(
 ).code;
 writeFile(path.join('assets', 'app.css'), minifyAsset('src/client/app.css', 'css'));
 writeFile(path.join('assets', 'app.js'), minifyAsset('src/client/app.js', 'js'));
-for (const name of ['auth.js', 'admin.js', 'graph.js']) {
+for (const name of ['auth.js', 'admin.js', 'graph.js', 'giscus.js']) {
   writeFile(path.join('assets', name), minifyAsset(`src/client/${name}`, 'js'));
 }
 const layersDir = path.join(ROOT, 'src/client/layers');

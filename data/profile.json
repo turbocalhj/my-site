@@ -8,6 +8,24 @@
     "tagline": "小白开发 / ACG/FPS 爱好者",
     "description": "工程实践、项目档案与技术记录的个人站点。"
   },
+  "integrations": {
+    "giscus": {
+      "enabled": false,
+      "repo": "turbocalhj/turbolhj",
+      "repoId": "",
+      "category": "Announcements",
+      "categoryId": "",
+      "mapping": "pathname",
+      "strict": "0",
+      "reactionsEnabled": "1",
+      "inputPosition": "top",
+      "lang": "zh-CN"
+    },
+    "analytics": {
+      "provider": "",
+      "token": ""
+    }
+  },
   "person": {
     "name": "TURBO SPARK",
     "handle": "turbocalhj",

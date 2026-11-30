@@ -145,7 +145,7 @@
       ctx.fillStyle = n.color || '#7fd4ff';
       ctx.fill();
       ctx.lineWidth = n.kind === 'site' || n.kind === 'project' || n.kind === 'folder' ? 1.4 : 0.8;
-      ctx.strokeStyle = light ? 'rgba(255,253,247,0.9)' : 'rgba(5,11,22,0.9)';
+      ctx.strokeStyle = light ? 'rgba(22,38,58,0.55)' : 'rgba(5,11,22,0.9)';
       ctx.stroke();
     }
 
