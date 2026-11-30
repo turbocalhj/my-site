@@ -212,6 +212,14 @@
 
 .msg-preview-box p { margin: 0; font-size: 12.5px; line-height: 1.8; color: var(--muted); white-space: pre-wrap; }
 
+.msg-static {
+  padding: 16px 18px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: rgba(3, 8, 17, 0.34);
+}
+.msg-static p { margin: 0 0 14px; font-size: 12.5px; line-height: 1.8; color: var(--muted); }
+
 html[data-theme='light'] .msg-panel { background: rgba(255, 255, 255, 0.72); box-shadow: 0 14px 34px rgba(8, 34, 58, 0.08); }
 html[data-theme='light'] .msg-tabs { background: rgba(240, 246, 252, 0.8); }
 html[data-theme='light'] .msg-fields input,

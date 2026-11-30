@@ -53,6 +53,12 @@ html[data-theme='light'] .home-section-more:hover { color: var(--accent); }
   box-shadow: 0 6px 18px rgba(2, 158, 235, 0.28);
 }
 
+/* 浅色主题下教程卡固定深色：封面与正文都保持深底白字，避免浅蓝底白字 */
+html[data-theme='light'] .tutorial-card {
+  background: linear-gradient(160deg, #0b1a2d, #06101d);
+  box-shadow: 0 10px 26px rgba(8, 34, 58, 0.18);
+}
+
 .tutorial-card.is-reveal { opacity: 0; translate: 0 24px; }
 .tutorial-card.is-reveal.is-revealed { opacity: 1; translate: 0 0; }
 

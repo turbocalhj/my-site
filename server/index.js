@@ -18,6 +18,28 @@ const PORT = Number(process.env.PORT || 5173);
 const HOST = process.env.HOST || '127.0.0.1';
 const MAX_BODY = 32 * 1024;
 
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://giscus.app https://static.cloudflareinsights.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https:",
+    "font-src 'self'",
+    "connect-src 'self' https://giscus.app https://cloudflareinsights.com",
+    "frame-src https://giscus.app",
+    "media-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+    "worker-src 'self'",
+  ].join('; '),
+};
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -450,10 +472,10 @@ function serveStatic(req, res, url) {
   catch {
     const fallback = path.join(DIST, '404.html');
     if (fs.existsSync(fallback)) {
-      res.writeHead(404, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
+      res.writeHead(404, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
       return res.end(fs.readFileSync(fallback));
     }
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
     return res.end('404');
   }
   if (stat.isDirectory()) { res.writeHead(302, { Location: rel + '/' }); return res.end(); }
@@ -462,6 +484,7 @@ function serveStatic(req, res, url) {
   const etag = `W/"${stat.size}-${Math.round(stat.mtimeMs)}"`;
   const immutable = /\.(woff2|webp|png|jpg|jpeg|ico|mp4|svg)$/.test(file);
   const headers = {
+    ...SECURITY_HEADERS,
     'Content-Type': MIME[ext] || 'application/octet-stream',
     'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
     ETag: etag,

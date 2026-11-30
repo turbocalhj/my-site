@@ -1,0 +1,174 @@
+/* ==========================================================================
+   内容图谱：构建期坐标 + Canvas 绘制，零第三方依赖
+   ========================================================================== */
+
+.graph-page { width: min(1180px, 100%); margin: 0 auto; padding: 4px 0 0; }
+.graph-head { max-width: 780px; }
+.graph-head h1 {
+  margin: 12px 0 0;
+  font-size: clamp(40px, 6vw, 68px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.graph-head .page-sub { max-width: 68ch; margin-top: 16px; font-size: 13.5px; line-height: 1.9; color: var(--muted); }
+.graph-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  margin-top: 20px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+}
+.graph-stats b { margin-right: 4px; font-size: 13px; color: var(--accent-soft); }
+
+.graph-stage {
+  position: relative;
+  height: clamp(540px, 74vh, 780px);
+  margin-top: 30px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    radial-gradient(720px 420px at 50% 46%, rgba(2, 158, 235, 0.09), transparent 68%),
+    var(--panel);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.14);
+}
+#graph-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+#graph-canvas.is-dragging { cursor: grabbing; }
+#graph-canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.graph-toolbar {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+.graph-filters,
+.graph-legend {
+  pointer-events: auto;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(6, 12, 24, 0.58);
+  backdrop-filter: blur(12px);
+}
+.graph-filters { display: flex; gap: 3px; padding: 4px; }
+.graph-filters button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.graph-filters button:hover { color: var(--text); }
+.graph-filters button.is-active { background: rgba(2, 158, 235, 0.18); color: var(--accent-soft); }
+
+.graph-legend {
+  display: flex;
+  gap: 12px;
+  padding: 7px 12px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+}
+.graph-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.graph-legend i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.graph-legend .is-note { color: #7fd4ff; }
+.graph-legend .is-folder { color: #e8c66a; }
+.graph-legend .is-project { color: #c4b5fd; }
+
+.graph-tip {
+  position: absolute;
+  z-index: 3;
+  max-width: 280px;
+  padding: 8px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel-solid);
+  box-shadow: 0 12px 34px rgba(4, 12, 24, 0.28);
+  pointer-events: none;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.graph-tip b { display: block; font-size: 12.5px; color: var(--text); }
+.graph-tip span { display: block; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.06em; color: var(--faint); }
+
+.graph-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 2;
+  margin: 0;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(6, 12, 24, 0.52);
+  backdrop-filter: blur(10px);
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.graph-fallback { margin-top: 26px; border-top: 1px solid var(--line); }
+.graph-fallback summary {
+  padding: 16px 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.graph-fallback summary:hover { color: var(--accent-soft); }
+.graph-folders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 36px;
+  padding-bottom: 12px;
+}
+.graph-folder { padding: 14px 0; border-top: 1px solid var(--line); }
+.graph-folder h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.graph-folder h3 a { color: var(--text); }
+.graph-folder h3 a:hover { color: var(--accent-soft); }
+.graph-folder h3 em { margin-left: 6px; font-family: var(--font-mono); font-style: normal; font-size: 9px; color: var(--faint); }
+.graph-folder .mini-links { gap: 3px 12px; }
+
+/* 浅色主题：面板、浮层与图例转为浅底深字 */
+html[data-theme='light'] .graph-stage {
+  background:
+    radial-gradient(720px 420px at 50% 46%, rgba(10, 106, 158, 0.07), transparent 68%),
+    rgba(255, 253, 247, 0.72);
+  box-shadow: 0 18px 50px rgba(35, 40, 50, 0.09);
+}
+html[data-theme='light'] .graph-filters,
+html[data-theme='light'] .graph-legend,
+html[data-theme='light'] .graph-hint { background: rgba(255, 253, 247, 0.78); }
+html[data-theme='light'] .graph-filters button.is-active { background: rgba(10, 106, 158, 0.1); color: var(--accent); }
+
+@media (max-width: 860px) {
+  .graph-stage { height: clamp(440px, 64vh, 620px); }
+  .graph-toolbar { top: 10px; left: 10px; right: 10px; }
+  .graph-legend { display: none; }
+  .graph-hint { font-size: 8px; }
+  .graph-folders { grid-template-columns: minmax(0, 1fr); }
+}

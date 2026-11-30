@@ -7,12 +7,18 @@ description: 为 TURBO SPARK 增加内容模块：学习教程分页、游戏成
 
 > 图层路径约定：`base/`、`effects/`、`modules/`、`pages/`、`account/`，新建图层必须放进对应分类。
 
-## 学习教程（tutorials）
+## 内容关联与图谱（relations / graph）
 
-- 数据：`data/tutorials.json`，`pageSize: 12`；`scripts/gen-tutorials.js` 可重建 120 条（20 方向 × 6 阶段）。
-- 页面：`pages.js` 的 `tutorialsPage(ctx, page)`；`build.js` 生成 `tutorials/index.html` 与 `tutorials/page/2..10.html`。
-- 首页：`reloadPage` 渲染 `.home-tutorials` 区块，取前 12 条，参照 blog.ayeez.cn：3 列 × 4 行、最大 1000px 居中。
-- 样式：`modules/tutorials.css` 卡片 = 封面 180px + 标题 18px + 摘要 13px + 底部难度/时长；分类色 `--tc` 渐变封面；`modules/tutorials-reveal.js` 负责滚动渐入（reduced-motion 时直接显示）。
+- 构建期：`src/core/relations.js` 扫描双链（排除代码块）、计算反链/相关笔记/项目技术栈映射，并输出固定坐标图谱；`build.js` 在项目装配后调用。
+- 页面：笔记页 `noteRelationBlock`、项目页 `projectRelationBlock`；`/graph/` 由 `graphPage(ctx)` 输出，`src/client/graph.js` 负责 Canvas 交互。
+- 样式：`pages/relations.css`、`pages/graph.css`；图谱页 `section: 'knowledge'`，图谱与评论样式只在知识库 section 加载。
+
+## 学习路线（tutorials）
+
+- 数据：不再维护独立教程 JSON；`build.js` 从知识库分区与索引笔记的双链顺序生成 `ctx.learningPaths`，每条路线含总览、入门/进阶/实践步骤与引用笔记。
+- 页面：`pages.js` 的 `tutorialsPage(ctx)`；`build.js` 只生成 `tutorials/index.html`，路线详情以 `#path-N` 锚点呈现，不再分页。
+- 首页：`reloadPage` 渲染 `.home-tutorials` 区块，取前 6 条路线，卡片跳转到教程页对应锚点。
+- 样式：`modules/tutorials.css` 复用卡片；`modules/learning-paths.css` 负责路线头部、步骤时间线与移动端布局。
 
 ## 游戏成就（achievements）
 

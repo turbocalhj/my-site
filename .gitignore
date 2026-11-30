@@ -9,6 +9,8 @@ data/session.secret
 .env
 .env.local
 .worktrees/
+.vault/
+data/updates.draft.json
 # 本地 IDE / 验证产物
 .arts/
 .security/

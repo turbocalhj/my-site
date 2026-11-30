@@ -1,0 +1,24 @@
+/* ==========================================================================
+   评论：Giscus 挂载点，默认关闭，配置在 data/profile.json 的 integrations
+   ========================================================================== */
+
+.comments {
+  margin-top: 48px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.comments-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.comments-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+.comments-head span {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+}
+.giscus { min-height: 120px; }
