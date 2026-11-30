@@ -61,7 +61,7 @@ description: 以「只加不减」的图层方式为 TURBO SPARK 增加视觉功
 
 ## 开发步骤
 
-1. 开分支：`git switch -c feat/<name>`。
+1. 切到 `dev`：`git switch dev`（不存在时 `git switch -c dev`），不要新建模块分支。
 2. 建图层：`src/client/layers/<分类>/<name>.css`（必要时 `.js`），类名统一前缀。
 3. 需要新页面时：
    - `src/site/pages.js` 加 `xxxPage(ctx)`，调用 `renderPageWrap`，传 `section/bodyClass/noindex`；
@@ -74,7 +74,7 @@ description: 以「只加不减」的图层方式为 TURBO SPARK 增加视觉功
    npm run check
    ```
    1440 / 950 / 390 三档 + 明暗两套主题；交互态用 Playwright MCP。
-6. 按 git 流提交、推送、`--no-ff` 合并。
+6. 在 `dev` 提交并推送；发布时再把 `dev` 用 `--no-ff` 合并到 main。
 
 ## 实现细节
 

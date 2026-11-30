@@ -1,22 +1,22 @@
 ---
 name: turbospark-parallel-git
-description: 用 git worktree + 多 agent 并行开发 TURBO SPARK 的可拆分需求，并完成分支提交、推送、--no-ff 合并与清理。当需求包含多个互不依赖的页面/模块/技能，或用户要求「拉分支、多个 agent 协作」时使用。
+description: 用 git worktree + 多 agent 并行开发 TURBO SPARK 的可拆分需求，并完成分支提交、推送、--no-ff 合并与清理。仅在用户明确要求「拉分支、多个 agent 协作」时使用；日常开发统一在 dev。
 ---
 
 # 多 agent 并行与 git 流
 
 ## 红线
 
-1. 可拆分的开发不在 main 上直接堆改动：一模块一分支，conventional commits，推送后 `--no-ff` 合并。
+1. 日常开发统一在 `dev`，不再按模块新建分支。仅当用户明确要求多 agent/worktree 并行时，才为并行任务建临时分支；conventional commits，推送后 `--no-ff` 合并回 `dev`。
 2. 有复用价值的流程同时沉淀为 `.trae/skills/<name>/SKILL.md`，随分支一起提交。
 
-## 0. 前置：main 必须干净
+## 0. 前置：dev 干净
 
-worktree 只包含**已提交**内容；main 有未提交改动时，agent 看不到。
+worktree 只包含**已提交**内容；`dev` 有未提交改动时，agent 看不到。
 
 ```powershell
+git switch dev
 git status --short
-git switch -c feat/<scope>   # 若主工作区有本轮改动，先在本分支提交
 ```
 
 ## 1. 拆分任务
@@ -33,7 +33,7 @@ git switch -c feat/<scope>   # 若主工作区有本轮改动，先在本分支�
 ```powershell
 $root = "E:\Mywebsite"
 $wt   = "E:\Mywebsite-worktrees\acg"
-git worktree add -b feat/acg $wt main
+git worktree add -b feat/acg $wt dev
 New-Item -ItemType Junction -Path "$wt\node_modules" -Target "$root\node_modules"
 ```
 
@@ -62,10 +62,10 @@ git add <files>
 git commit -m "feat(scope): <说明>"
 ```
 
-回到主工作区按低冲突优先合并：
+回到主工作区按低冲突优先合并回 `dev`：
 
 ```powershell
-git switch main
+git switch dev
 git merge --no-ff feat/acg -m "merge: 合并 ACG 分区"
 node build.js
 npm run check
@@ -75,10 +75,10 @@ npm run check
 
 ## 5. 一次推送
 
-网络慢时把所有分支和 main 一次推完：
+网络慢时把所有并行分支和 `dev` 一次推完：
 
 ```powershell
-git push origin feat/acg feat/index feat/auth main
+git push origin feat/acg feat/index feat/auth dev
 ```
 
 慢网络下命令会转后台，等完成通知，不要重复推送。

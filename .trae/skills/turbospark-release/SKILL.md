@@ -14,15 +14,12 @@ description: 构建、审计、截图验证并发布 TURBO SPARK 静态站（e:\
 
 ## 0. 先确认分支
 
+日常开发固定在 `dev`，不再按模块新建 `feat/*` / `fix/*` 分支；旧分支保留不清理。
+
 ```powershell
 git branch --show-current
+git switch dev            # 不存在时：git switch -c dev
 git status --short
-```
-
-可拆分的开发先开分支，不在 main 上堆大改动：
-
-```powershell
-git switch -c feat/<scope>
 ```
 
 ## 1. 构建（成功时静默）
@@ -47,9 +44,9 @@ npm run check
 | 命令 | 地址 | 用途 |
 |---|---|---|
 | `node serve.js` | `http://localhost:5173/` | 纯静态，零依赖 |
-| `npm run api` | `http://127.0.0.1:8787/` | 静态 + 账号/后台 API |
+| `npm run api` | `http://localhost:5173/` | 静态 + 账号/后台 API，`PORT` 可覆盖 |
 
-`npm run dev` = `node build.js && node serve.js`。账号、登录、后台只在 8787 生效。
+`npm run dev` = `node build.js && node server/index.js`；端口默认 5173。
 
 ## 4. 视觉验证（改 UI 时必做）
 
@@ -73,12 +70,25 @@ document.querySelectorAll('link[rel=stylesheet]').forEach(l => { l.href = l.href
 
 ## 5. 提交 / 推送 / 合并
 
+日常批次直接提交到 `dev`：
+
 ```powershell
 git add <files>
 git commit -m "feat(scope): 一句话说明"
-git push -u origin <branch>
+git push origin dev
+```
+
+若 `origin` 是 HTTPS 且 OAuth 缺少 `workflow` scope（推送含 `.github/workflows` 的提交会被拒绝），改用 SSH over 443：
+
+```powershell
+git push ssh://git@ssh.github.com:443/turbocalhj/turbolhj.git dev
+```
+
+发布时再把 `dev` 合并回 main：
+
+```powershell
 git switch main
-git merge --no-ff <branch> -m "merge: <说明>"
+git merge --no-ff dev -m "merge: 发布 <说明>"
 git push origin main
 ```
 

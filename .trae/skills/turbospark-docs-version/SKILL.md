@@ -61,19 +61,20 @@ description: 维护 TURBO SPARK 的接口文档、开发日志与版本迭代。
 发布流程：
 
 ```powershell
-git switch -c chore/release-vX.Y.Z
+git switch dev
 npm version X.Y.Z --no-git-tag-version   # 同步 package.json / lock
 # 更新 CHANGELOG.md（Added / Changed / Fixed / Security）
 node build.js; npm run check
 git add package.json package-lock.json CHANGELOG.md
 git commit -m "chore(release): vX.Y.Z"
+git push origin dev
 git switch main
-git merge --no-ff chore/release-vX.Y.Z -m "merge: 发布 vX.Y.Z"
+git merge --no-ff dev -m "merge: 发布 vX.Y.Z"
 git tag -a vX.Y.Z -m "TURBO SPARK vX.Y.Z"
-git push origin <branches> main vX.Y.Z
+git push origin main vX.Y.Z
 ```
 
-- tag 只在 main 合并且构建/审计通过后打；不要在功能分支打发布 tag。
+- tag 只在 main 合并且构建/审计通过后打；不要在 `dev` 上打发布 tag。
 - 页脚版本号由 `build.js` 读取 `package.json` 自动渲染，无需手改。
 - 不兼容变更要在 CHANGELOG 的 `Changed` 里明确写「BREAKING」。
 

@@ -16,19 +16,19 @@ description: 扩展或维护 TURBO SPARK 的零依赖账号/会话/后台 API（
 
 ```powershell
 npm run build
-npm run api          # http://127.0.0.1:8787
+npm run api          # http://127.0.0.1:5173
 ```
 
 可选环境变量：
 
 | 变量 | 作用 |
 |---|---|
-| `PORT` / `HOST` | 默认 8787 / 127.0.0.1 |
+| `PORT` / `HOST` | 默认 5173 / 127.0.0.1 |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | 启动时播种/更新管理员 |
 | `ALLOW_REGISTER=0` | 关闭访客注册 |
 | `ADMIN_SETUP_TOKEN` | 首个管理员注册时必须携带的口令 |
 
-第一个注册用户自动成为 `admin`，之后为 `user`。`npm run dev` 的 5173 没有 API，账号相关必须用 8787。
+第一个注册用户自动成为 `admin`，之后为 `user`。`npm run dev` 与 `npm run api` 默认都在 5173 提供静态站与 API；只有 `serve.js` 是纯静态、无 API。
 
 ## 路由
 
@@ -68,7 +68,7 @@ PowerShell 测试用临时文件传 JSON，避免内联转义挂起：
 
 ```powershell
 '{"email":"a@b.com","password":"12345678"}' | Set-Content -Encoding utf8 body.json
-curl.exe -i -c cookies.txt -H "Content-Type: application/json" --data-binary "@body.json" http://127.0.0.1:8787/api/auth/register
+curl.exe -i -c cookies.txt -H "Content-Type: application/json" --data-binary "@body.json" http://127.0.0.1:5173/api/auth/register
 ```
 
 ## 部署
