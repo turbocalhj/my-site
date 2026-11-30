@@ -6,8 +6,9 @@ import * as esbuild from 'esbuild';
 import { createEngine, renderPlainMarkdown, escapeHtml } from './src/core/markdown.js';
 import { loadVault, createLinkIndex } from './src/core/vault.js';
 import { createRedactor, isPrivateNote } from './src/core/privacy.js';
+import { buildRelations } from './src/core/relations.js';
 import { renderPage, makeUrl } from './src/site/layout.js';
-import { reloadPage, archivePage, knowledgePage, notePage, projectsPage, projectPage, aboutPage, folderPage, gamesPage, gameDetailPage, esportsPage, tutorialsPage, achievementsPage, messagesPage, accountPage, linksPage, acgPage, privatePage, updatesPage, momentsPage, authPage, adminPage, notFoundPage, noteUrl, MAINLINE, PROJECT_FOLDERS } from './src/site/pages.js';
+import { reloadPage, archivePage, knowledgePage, notePage, projectsPage, projectPage, aboutPage, folderPage, gamesPage, gameDetailPage, esportsPage, tutorialsPage, achievementsPage, messagesPage, accountPage, linksPage, acgPage, privatePage, updatesPage, momentsPage, authPage, adminPage, notFoundPage, graphPage, noteUrl, MAINLINE, PROJECT_FOLDERS, isProjectFolder } from './src/site/pages.js';
 
 const ROOT = import.meta.dirname;
 const DIST = path.join(ROOT, 'dist');
@@ -56,7 +57,7 @@ const linksData = readJson('data/links.json', { groups: [] });
 const momentsData = readJson('data/moments.json', { author: {}, status: {}, todos: [], moments: [] });
 const updatesData = readJson('data/updates.json', { updated: '', entries: [] });
 const acgData = readJson('data/acg.json', { items: [] });
-const tutorialsData = readJson('data/tutorials.json', { pageSize: 12, items: [] });
+
 const achievementsData = readJson('data/achievements.json', { games: [], items: [] });
 
 function readJson(rel, fallback) {
@@ -356,7 +357,7 @@ ctx.esports = {
 };
 ctx.updates = updatesData;
 ctx.acg = acgData;
-ctx.tutorials = tutorialsData;
+
 ctx.achievements = achievementsData;
 ctx.links = linksData;
 ctx.moments = momentsData;
@@ -370,6 +371,64 @@ for (const pr of projects) {
   }
 }
 ctx.projectByNote = projectByNote;
+const relations = buildRelations({
+  notes, projects, folders, link,
+  noteHref: (id) => noteUrl(ctx, id),
+  folderHref: (key) => (key && key !== '根目录' ? ctx.folderPageUrl(key) : ctx.url('knowledge', 'index.html')),
+  siteHref: ctx.url(),
+});
+ctx.relations = relations;
+
+// ---------- 学习路线：由知识库分区与索引双链顺序生成 ----------
+const PATH_COLORS = ['#7fd4ff', '#e8c66a', '#6ee7b7', '#c4b5fd', '#f9a8d4', '#fca5a5', '#93c5fd', '#fcd34d', '#5eead4', '#a7f3d0', '#fdba74', '#a5b4fc'];
+const pathRank = (key) => {
+  const i = MAINLINE.indexOf(key);
+  return i === -1 ? 100 : i;
+};
+const learningPaths = folders
+  .filter((f) => f.key !== '根目录' && f.key !== '社会文件' && !isProjectFolder(f.key) && f.notes.some((n) => !n.isIndex))
+  .sort((a, b) => pathRank(a.key) - pathRank(b.key) || b.notes.length - a.notes.length || a.key.localeCompare(b.key, 'zh'))
+  .map((f, index) => {
+    const indexNote = f.indexId ? byId.get(f.indexId) : null;
+    const ordered = [];
+    if (indexNote) {
+      for (const id of relations.outgoing.get(indexNote.id) || []) {
+        const n = byId.get(id);
+        if (n && !n.isIndex && (n.folder || '根目录') === f.key && !ordered.includes(id)) ordered.push(id);
+      }
+    }
+    const rest = f.notes
+      .filter((n) => !n.isIndex && !ordered.includes(n.id))
+      .sort((a, b) => a.base.localeCompare(b.base, 'zh'))
+      .map((n) => n.id);
+    const stepIds = [...(indexNote ? [indexNote.id] : []), ...ordered, ...rest].slice(0, 9);
+    const steps = stepIds.map((id, i) => {
+      const n = byId.get(id);
+      const rendered = renderedByNote.get(id);
+      const plain = (rendered?.sections.find((s) => s.t)?.t || firstQuote(n.body) || '').replace(/\s+/g, ' ').trim();
+      return {
+        id,
+        title: n.isIndex ? `${f.label} · 分区总览` : n.title,
+        href: noteUrl(ctx, id),
+        summary: n.isIndex ? `先看「${f.label}」分区索引，建立主题地图，再按下面顺序阅读。` : plain.length > 96 ? `${plain.slice(0, 96)}…` : plain,
+        minutes: Math.min(30, Math.max(6, Math.round(n.bytes / 900))),
+        level: n.isIndex ? '总览' : i <= 2 ? '入门' : i <= 5 ? '进阶' : '实践',
+        intro: n.isIndex,
+      };
+    });
+    return {
+      key: f.key,
+      label: f.label,
+      color: PATH_COLORS[index % PATH_COLORS.length],
+      desc: indexNote ? firstQuote(indexNote.body) : '',
+      notesCount: f.notes.filter((n) => !n.isIndex).length,
+      count: steps.length,
+      minutes: steps.reduce((n, s) => n + s.minutes, 0),
+      anchor: `path-${index + 1}`,
+      steps,
+    };
+  });
+ctx.learningPaths = learningPaths;
 const langCount = new Map();
 for (const r of ghRepos) langCount.set(r.language || '其他', (langCount.get(r.language || '其他') || 0) + 1);
 ctx.langStats = [...langCount].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
@@ -389,18 +448,14 @@ writeFile('index.html', reloadPage(ctx));
 writeFile('archive.html', archivePage(ctx));
 writeFile(path.join('knowledge', 'index.html'), knowledgePage(ctx));
 for (const f of folders) writeFile(path.join('knowledge', 'f', f.key) + '.html', folderPage(ctx, f));
+writeFile(path.join('graph', 'index.html'), graphPage(ctx));
 writeFile(path.join('projects', 'index.html'), projectsPage(ctx));
 writeFile('about.html', aboutPage(ctx));
 for (const pr of projects) writeFile(path.join('projects', pr.slug) + '.html', projectPage(ctx, pr));
 writeFile(path.join('games', 'index.html'), gamesPage(ctx));
 for (const g of ctx.games) writeFile(path.join('games', g.slug) + '.html', gameDetailPage(ctx, g));
 writeFile(path.join('esports', 'index.html'), esportsPage(ctx));
-const tutorialPageSize = Number(tutorialsData.pageSize) || 12;
-const tutorialTotalPages = Math.max(1, Math.ceil((tutorialsData.items || []).length / tutorialPageSize));
-for (let i = 1; i <= tutorialTotalPages; i++) {
-  const rel = i === 1 ? path.join('tutorials', 'index.html') : path.join('tutorials', 'page', `${i}.html`);
-  writeFile(rel, tutorialsPage(ctx, i));
-}
+writeFile(path.join('tutorials', 'index.html'), tutorialsPage(ctx));
 writeFile(path.join('achievements', 'index.html'), achievementsPage(ctx));
 writeFile(path.join('messages', 'index.html'), messagesPage(ctx));
 writeFile('account.html', accountPage(ctx), { noindex: true });
@@ -425,7 +480,7 @@ const minifyAsset = (file, loader) => esbuild.transformSync(
 ).code;
 writeFile(path.join('assets', 'app.css'), minifyAsset('src/client/app.css', 'css'));
 writeFile(path.join('assets', 'app.js'), minifyAsset('src/client/app.js', 'js'));
-for (const name of ['auth.js', 'admin.js']) {
+for (const name of ['auth.js', 'admin.js', 'graph.js']) {
   writeFile(path.join('assets', name), minifyAsset(`src/client/${name}`, 'js'));
 }
 const layersDir = path.join(ROOT, 'src/client/layers');

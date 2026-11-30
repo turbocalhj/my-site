@@ -38,6 +38,66 @@ function clipSummary(text, max = 120) {
   return head.replace(/[，、；：,.．\s]+$/, '') + '…';
 }
 
+function relationItems(ctx, entries, wide = false) {
+  const items = entries.map((entry) => {
+    const n = ctx.byId.get(typeof entry === 'string' ? entry : entry.id);
+    if (!n) return '';
+    const reasons = (typeof entry === 'string' ? [] : entry.reasons || [])
+      .filter((r) => r && r !== '同分区')
+      .slice(0, 2);
+    const reason = reasons.length ? reasons.join(' · ') : '同分区';
+    return `<a class="related-item" href="${noteUrl(ctx, n.id)}"><b>${escapeHtml(n.base)}</b><span>${escapeHtml(reason)}</span></a>`;
+  }).filter(Boolean).join('');
+  return items ? `<div class="related-list${wide ? ' related-list-wide' : ''}">${items}</div>` : '';
+}
+
+function noteRelationBlock(ctx, note) {
+  const rel = ctx.relations;
+  if (!rel) return '';
+  const related = rel.related.get(note.id) || [];
+  const incomingAll = [...(rel.backlinks.get(note.id) || [])];
+  const incoming = incomingAll.slice(0, 6).map((id) => ({ id, reasons: ['反向链接'] }));
+  const projects = rel.noteProjects.get(note.id) || [];
+  if (!related.length && !incoming.length && !projects.length) return '';
+  const cols = [];
+  if (related.length) cols.push(`<div class="note-rel-col"><h3>相关笔记 <em>${related.length}</em></h3>${relationItems(ctx, related)}</div>`);
+  if (incoming.length) cols.push(`<div class="note-rel-col"><h3>反向链接 <em>${incomingAll.length}</em></h3>${relationItems(ctx, incoming)}</div>`);
+  if (projects.length) {
+    const links = projects.slice(0, 4).map((p) => `<a class="related-item" href="${p.pageHref}"><b>${escapeHtml(p.display)}</b><span>技术栈命中 · ${Number(p.score).toFixed(0)}</span></a>`).join('');
+    cols.push(`<div class="note-rel-col"><h3>关联项目 <em>${projects.length}</em></h3><div class="related-list">${links}</div></div>`);
+  }
+  return `<section class="note-related" id="related">
+    <header class="note-related-head"><h2>继续阅读</h2><a href="${ctx.url('graph', 'index.html')}">内容图谱 ↗</a></header>
+    <div class="note-related-grid">${cols.join('')}</div>
+  </section>`;
+}
+
+function projectRelationBlock(ctx, pr) {
+  const archive = new Set(pr.noteIds || []);
+  const manual = new Set(pr.relatedIds || []);
+  const auto = ctx.relations && ctx.relations.projectNotes.get(pr.key) || [];
+  const seen = new Set();
+  const entries = [];
+  for (const id of archive) {
+    if (seen.has(id) || !ctx.byId.has(id)) continue;
+    seen.add(id);
+    entries.push({ id, reasons: ['项目档案'] });
+  }
+  for (const id of manual) {
+    if (seen.has(id) || !ctx.byId.has(id)) continue;
+    seen.add(id);
+    entries.push({ id, reasons: ['人工关联'] });
+  }
+  for (const item of auto) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    entries.push(item);
+  }
+  const block = relationItems(ctx, entries.slice(0, 8), true);
+  if (!block) return '';
+  return `<section class="band" id="related"><h2 class="band-title">相关笔记</h2>${block}</section>`;
+}
+
 function card({ eyebrow, title, desc, meta, links, cls = '' }) {
   return `<article class="card ${cls}">
   ${eyebrow ? `<div class="card-eyebrow">${eyebrow}</div>` : ''}
@@ -88,7 +148,9 @@ export function buildSidebar(ctx, currentId) {
  * 不放跑马灯、入场动画和指针特效，只保留克制的 hover 过渡。
  */
 function tutorialCard(t, i) {
-  return `<a class="tutorial-card" href="${escapeHtml(t.url || '#')}" target="_blank" rel="noopener">
+  const href = escapeHtml(t.url || '#');
+  const external = /^https?:\/\//.test(String(t.url || ''));
+  return `<a class="tutorial-card" href="${href}"${external ? ' target="_blank" rel="noopener"' : ''}>
     <span class="tutorial-cover" style="--tc:${escapeHtml(t.color || '#029eeb')}" data-cat="${escapeHtml(t.category || '')}">
       <span class="tutorial-cat">${escapeHtml(t.category || '')}</span>
       <span class="tutorial-no">${String(i + 1).padStart(2, '0')}</span>
@@ -104,11 +166,24 @@ function tutorialCard(t, i) {
   </a>`;
 }
 
+function pathCard(ctx, path, i) {
+  return tutorialCard({
+    url: `${ctx.url('tutorials', 'index.html')}#${path.anchor}`,
+    color: path.color,
+    category: path.label,
+    title: `${path.label} 学习路线`,
+    summary: KB_BLURB[path.key] || path.desc || '',
+    level: `${path.notesCount} 篇`,
+    minutes: path.minutes,
+  }, i);
+}
+
 export function reloadPage(ctx) {
   const p = ctx.profile;
   const stats = ctx.stats;
   const featured = ctx.featuredProjects.slice(0, 3);
-  const tutorialItems = (ctx.tutorials && Array.isArray(ctx.tutorials.items) ? ctx.tutorials.items : []).slice(0, 12);
+  const tutorialPaths = (ctx.learningPaths || []).slice(0, 6);
+  const totalPaths = (ctx.learningPaths || []).length;
   const totalProjects = ctx.projects.length;
   const techFolders = ctx.folders
     .filter((f) => f.key !== '根目录' && !isProjectFolder(f.key))
@@ -248,7 +323,10 @@ export function reloadPage(ctx) {
 <section class="home-section home-kb">
   <header class="home-section-head">
     <div><p class="eyebrow">KNOWLEDGE BASE / 02</p><h2>技术主线</h2></div>
-    <a class="home-section-more" href="${ctx.url('knowledge', 'index.html')}">${stats.notes} 篇技术记录 <span aria-hidden="true">→</span></a>
+    <div class="home-section-links">
+      <a class="home-section-more" href="${ctx.url('graph', 'index.html')}">内容图谱 <span aria-hidden="true">↗</span></a>
+      <a class="home-section-more" href="${ctx.url('knowledge', 'index.html')}">${stats.notes} 篇技术记录 <span aria-hidden="true">→</span></a>
+    </div>
   </header>
   <div class="home-kb-grid">${kbCards}</div>
 </section>
@@ -256,12 +334,12 @@ export function reloadPage(ctx) {
 <section class="home-section home-tutorials" id="tutorials">
   <div class="home-section-head">
     <div>
-      <p class="eyebrow">STUDY / 学习教程</p>
-      <h2>学习教程</h2>
+      <p class="eyebrow">STUDY / 学习路线</p>
+      <h2>学习路线</h2>
     </div>
-    <a class="home-section-more" href="${ctx.url('tutorials', 'index.html')}">全部 ${(ctx.tutorials && ctx.tutorials.items ? ctx.tutorials.items.length : 0)} 篇 <span aria-hidden="true">→</span></a>
+    <a class="home-section-more" href="${ctx.url('tutorials', 'index.html')}">全部 ${totalPaths} 条路线 <span aria-hidden="true">→</span></a>
   </div>
-  <div class="tutorial-grid">${tutorialItems.map(tutorialCard).join('')}</div>
+  <div class="tutorial-grid">${tutorialPaths.map((path, i) => pathCard(ctx, path, i)).join('')}</div>
 </section>
 
 <section class="home-cta">
@@ -395,7 +473,7 @@ export function knowledgePage(ctx) {
   </section>`).join('');
   const kbJson = JSON.stringify({ groups }).replace(/</g, '\\u003c');
   const content = `
-<section class="page-head"><h1>知识库</h1><p class="page-sub">覆盖语言与语法、后端服务、框架对照、数据库、计算机基础、DevOps、大数据与智能体工程等方向，共 ${ctx.notes.length} 篇技术记录、${ctx.stats.folders} 个分区。主题之间以双链互引，代码块与表格保留原貌。</p></section>
+<section class="page-head"><h1>知识库</h1><p class="page-sub">覆盖语言与语法、后端服务、框架对照、数据库、计算机基础、DevOps、大数据与智能体工程等方向，共 ${ctx.notes.length} 篇技术记录、${ctx.stats.folders} 个分区。主题之间以双链互引，代码块与表格保留原貌。</p><div class="kb-head-links"><a href="${ctx.url('graph', 'index.html')}">内容图谱 ↗</a><span>${ctx.relations ? ctx.relations.stats.links : 0} 条双链 · ${ctx.relations ? ctx.relations.stats.backlinked : 0} 篇有反向链接</span></div></section>
 ${mocHtml}
 <section class="kb-band"><div class="kb-root" id="kb-root">${groupsHtml}</div><script type="application/json" id="kb-root-data">${kbJson}</script></section>`;
   return renderPageWrap(ctx, {
@@ -434,6 +512,7 @@ export function notePage(ctx, note, rendered) {
     ${projectBanner}
   </header>
   <div class="prose">${rendered.html}</div>
+  ${noteRelationBlock(ctx, note)}
   ${nav}
 </article>`;
   const plainText = (rendered.sections.find((s) => s.t)?.t || '').replace(/\s+/g, ' ').trim();
@@ -563,6 +642,7 @@ export function projectPage(ctx, pr) {
   ${langs}
 </section>
 ${highlights ? `<section class="band"><h2 class="band-title">要点</h2><ul class="tick-list">${highlights}</ul></section>` : ''}
+${projectRelationBlock(ctx, pr)}
 ${pr.readmeHtml ? `<section class="band"><h2 class="band-title">README</h2><div class="prose readme">${pr.readmeHtml}</div></section>` : ''}`;
   return renderPageWrap(ctx, {
     title: `${pr.display} · 项目`,
@@ -586,11 +666,7 @@ function localProjectPage(ctx, pr) {
     title: escapeHtml(c.title),
     desc: escapeHtml(c.desc),
   })).join('');
-  const noteLink = (id) => {
-    const n = ctx.byId.get(id);
-    return n ? `<a href="${noteUrl(ctx, n.id)}">${escapeHtml(n.base)}</a>` : '';
-  };
-  const noteLinks = [...(pr.noteIds || []), ...(pr.relatedIds || [])].map(noteLink).filter(Boolean).join('');
+
   const content = `
 <section class="proj-head">
   <div class="crumbs"><a href="${ctx.url('projects', 'index.html')}">项目</a><span>/</span><span class="crumb-current">${escapeHtml(pr.display)}</span></div>
@@ -608,7 +684,7 @@ function localProjectPage(ctx, pr) {
 ${modules ? `<section class="band"><h2 class="band-title">模块与职责</h2><div class="proj-modules">${modules}</div></section>` : ''}
 ${highlights ? `<section class="band"><h2 class="band-title">关键工作</h2><ul class="tick-list">${highlights}</ul></section>` : ''}
 ${challenges ? `<section class="band"><h2 class="band-title">难点与取舍</h2><div class="grid grid-2">${challenges}</div></section>` : ''}
-${noteLinks ? `<section class="band"><h2 class="band-title">相关记录</h2><div class="mini-links">${noteLinks}</div></section>` : ''}
+${projectRelationBlock(ctx, pr)}
 <p class="proj-privacy">${escapeHtml(pr.privacy || '')}</p>`;
   return renderPageWrap(ctx, {
     title: `${pr.display} · 项目`,
@@ -816,35 +892,46 @@ ${relatedHtml}`;
 }
 
 export function tutorialsPage(ctx, page = 1) {
-  const all = ctx.tutorials && Array.isArray(ctx.tutorials.items) ? ctx.tutorials.items : [];
-  const size = Number(ctx.tutorials && ctx.tutorials.pageSize) || 12;
-  const total = Math.max(1, Math.ceil(all.length / size));
-  const current = Math.min(Math.max(1, Number(page) || 1), total);
-  const start = (current - 1) * size;
-  const items = all.slice(start, start + size);
-  const pageHref = (n) => (n === 1 ? ctx.url('tutorials', 'index.html') : ctx.url('tutorials', 'page', n + '.html'));
-  const nums = Array.from({ length: total }, (_, i) => `<a class="pager-num${i + 1 === current ? ' is-active' : ''}" href="${pageHref(i + 1)}"${i + 1 === current ? ' aria-current="page"' : ''}>${i + 1}</a>`).join('');
-
+  const paths = Array.isArray(ctx.learningPaths) ? ctx.learningPaths : [];
+  const totalNotes = paths.reduce((n, p) => n + p.notesCount, 0);
+  const totalMinutes = paths.reduce((n, p) => n + p.minutes, 0);
+  const cards = paths.map((path, i) => pathCard(ctx, path, i)).join('');
+  const routes = paths.map((path, index) => {
+    const steps = path.steps.map((step, i) => `<li>
+      <a class="lp-step" href="${step.href}">
+        <span class="lp-step-no">${String(i + 1).padStart(2, '0')}</span>
+        <span class="lp-step-body"><b>${escapeHtml(step.title)}</b><span>${escapeHtml(step.summary)}</span></span>
+        <span class="lp-step-meta">${escapeHtml(step.level)} · ${step.minutes} MIN</span>
+      </a>
+    </li>`).join('');
+    return `<section class="lp-route" id="${path.anchor}">
+      <header class="lp-route-head">
+        <span class="lp-route-no">${String(index + 1).padStart(2, '0')}</span>
+        <div class="lp-route-title">
+          <p class="eyebrow">${escapeHtml(path.key)} / LEARNING PATH</p>
+          <h2>${escapeHtml(path.label)} 学习路线</h2>
+          <p>${escapeHtml(KB_BLURB[path.key] || path.desc || '')}</p>
+        </div>
+        <span class="lp-route-meta">${path.notesCount} 篇 · ${path.minutes} MIN</span>
+      </header>
+      <ol class="lp-steps">${steps}</ol>
+    </section>`;
+  }).join('');
   const content = `
 <section class="page-head tutorials-head">
-  <p class="eyebrow">STUDY / 学习教程</p>
-  <h1>学习教程<span class="dot">.</span></h1>
-  <p class="page-sub">按方向整理的学习路线，共 ${all.length} 篇，每页 ${size} 篇。内容为占位示例，后续可替换为真实教程。</p>
+  <p class="eyebrow">STUDY / 学习路线</p>
+  <h1>学习路线<span class="dot">.</span></h1>
+  <p class="page-sub">不是另写一套教程，而是从知识库分区自动生成的真实阅读顺序：${paths.length} 条路线、${totalNotes} 篇笔记。每条路线先给分区总览，再按索引笔记的双链顺序展开，最后补上同分区未入链的记录。</p>
+  <div class="lp-stats"><span><b>${paths.length}</b> 条路线</span><span><b>${totalNotes}</b> 篇笔记</span><span><b>${totalMinutes}</b> 分钟</span></div>
 </section>
-<section class="tutorial-band">
-  <div class="tutorial-grid">${items.map((t, i) => tutorialCard(t, start + i)).join('')}</div>
-  <nav class="pager tutorial-pager" aria-label="教程分页">
-    ${current > 1 ? `<a class="pager-prev" href="${pageHref(current - 1)}">← 上一页</a>` : '<span class="pager-prev is-disabled">← 上一页</span>'}
-    <span class="pager-nums">${nums}</span>
-    ${current < total ? `<a class="pager-next" href="${pageHref(current + 1)}">下一页 →</a>` : '<span class="pager-next is-disabled">下一页 →</span>'}
-  </nav>
-</section>`;
+<section class="tutorial-band lp-grid"><div class="tutorial-grid">${cards}</div></section>
+<div class="lp-routes">${routes}</div>`;
 
   return renderPageWrap(ctx, {
-    title: '学习教程 · ' + ctx.profile.site.title,
-    desc: '按 HTML、CSS、JavaScript、Node、Docker 等技术方向整理的学习教程。',
+    title: '学习路线 · ' + ctx.profile.site.title,
+    desc: `从知识库 ${paths.length} 个分区自动生成的 ${paths.length} 条学习路线，覆盖 ${totalNotes} 篇技术笔记。`,
     section: 'tutorials',
-    bodyClass: 'page-tutorials',
+    bodyClass: 'page-tutorials page-learning-paths',
     content,
   });
 }
@@ -1217,6 +1304,62 @@ export function updatesPage(ctx) {
   });
 }
 
+export function graphPage(ctx) {
+  const rel = ctx.relations;
+  const graph = rel ? rel.graph : { nodes: [], edges: [] };
+  const stats = rel ? rel.stats : { notes: 0, projects: 0, links: 0, backlinked: 0 };
+  const projectEdges = graph.edges.filter((e) => e.kind === 'project').length;
+  const data = JSON.stringify(graph).replace(/</g, '\\u003c');
+  const folderSections = ctx.folders.map((f) => {
+    const notes = f.notes.filter((n) => !n.isIndex);
+    if (!notes.length) return '';
+    return `<section class="graph-folder">
+      <h3>${f.indexId ? `<a href="${noteUrl(ctx, f.indexId)}">${escapeHtml(f.label)}</a>` : escapeHtml(f.label)} <em>${notes.length}</em></h3>
+      <div class="mini-links">${notes.map((n) => `<a href="${noteUrl(ctx, n.id)}">${escapeHtml(n.base)}</a>`).join('')}</div>
+    </section>`;
+  }).join('');
+  const content = `
+<section class="graph-page">
+  <header class="graph-head">
+    <p class="eyebrow">CONTENT MAP / 内容图谱</p>
+    <h1>内容图谱</h1>
+    <p class="page-sub">把 ${stats.notes} 篇笔记、${stats.projects} 个项目与 ${stats.links} 条双链放进同一张图。节点按分区聚类，连线代表双链或技术栈命中；悬停查看关系，点击直接进入内容。</p>
+    <div class="graph-stats">
+      <span><b>${stats.notes}</b> 篇笔记</span>
+      <span><b>${stats.projects}</b> 个项目</span>
+      <span><b>${stats.links}</b> 条双链</span>
+      <span><b>${projectEdges}</b> 条技术关联</span>
+    </div>
+  </header>
+  <div class="graph-stage">
+    <canvas id="graph-canvas" role="img" aria-label="知识库与项目关联图，可点击节点跳转">知识库与项目关联图。浏览器不支持 Canvas 时，请使用下方按分区浏览。</canvas>
+    <div class="graph-tip" id="graph-tip" hidden></div>
+    <div class="graph-toolbar">
+      <div class="graph-filters" role="group" aria-label="图谱筛选">
+        <button type="button" class="is-active" data-graph-filter="all">全部</button>
+        <button type="button" data-graph-filter="wiki">双链</button>
+        <button type="button" data-graph-filter="project">项目关联</button>
+      </div>
+      <div class="graph-legend"><span><i class="is-note"></i>笔记</span><span><i class="is-folder"></i>分区</span><span><i class="is-project"></i>项目</span></div>
+    </div>
+    <div class="graph-hint">滚轮缩放 · 拖拽平移 · 点击节点跳转 · 双击复位</div>
+  </div>
+  <details class="graph-fallback">
+    <summary>按分区浏览全部笔记</summary>
+    <div class="graph-folders">${folderSections}</div>
+  </details>
+  <script type="application/json" id="graph-data">${data}</script>
+</section>`;
+  return renderPageWrap(ctx, {
+    title: '内容图谱 · ' + ctx.profile.site.title,
+    desc: `以图谱浏览 ${stats.notes} 篇技术笔记与 ${stats.projects} 个项目之间的双链和技术关联。`,
+    section: 'knowledge',
+    bodyClass: 'page-graph',
+    content,
+    scripts: [ctx.url('assets', 'graph.js')],
+  });
+}
+
 export function notFoundPage(ctx) {
   const p = ctx.profile;
   const entries = [
@@ -1440,4 +1583,4 @@ function renderPageWrap(ctx, opts) {
   return ctx.renderPage(opts);
 }
 
-export { MAINLINE, PROJECT_FOLDERS };
+export { MAINLINE, PROJECT_FOLDERS, isProjectFolder };
