@@ -10,6 +10,7 @@ data/session.secret
 .env.local
 .worktrees/
 .vault/
+.workbuddy/
 data/updates.draft.json
 # 本地 IDE / 验证产物
 .arts/

@@ -13,10 +13,18 @@
 }
 @font-face {
   font-family: 'Noto Sans SC';
-  src: url('fonts/NotoSansSC-subset.woff2') format('woff2');
+  src: url('fonts/NotoSansSC-core.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
+}
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('fonts/NotoSansSC-ext.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: __NOTO_EXT_RANGE__;
 }
 @font-face {
   font-family: 'JetBrains Mono';
@@ -2095,12 +2103,6 @@ html[data-theme='light'] .filter-chip.is-active { color: #fff; }
 /* ==========================================================================
    MOTION LAYER / 交互增强
    ========================================================================== */
-
-html.has-reveal .reveal {
-  opacity: 0; transform: translateY(12px);
-  transition: opacity 0.5s var(--ease) var(--reveal-delay, 0ms), transform 0.5s var(--ease) var(--reveal-delay, 0ms);
-}
-html.has-reveal .reveal.is-revealed { opacity: 1; transform: none; }
 
 .hero-particles {
   position: absolute; top: 72px; left: 0; width: 100%; height: 520px;

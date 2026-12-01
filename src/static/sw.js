@@ -8,9 +8,10 @@ const ROOT = new URL('./', self.location).href;
 const CORE = [
   ROOT,
   ROOT + 'index.html',
-  ROOT + 'assets/app.css',
-  ROOT + 'assets/app.js',
-  ROOT + 'assets/p3r/favicon.ico',
+  ROOT + '404.html',
+  '__APP_CSS_URL__',
+  '__APP_JS_URL__',
+  '__FAVICON_URL__',
 ];
 
 const ASSET_EXT = /\.(?:css|js|json|woff2|webp|png|jpg|jpeg|svg|ico|mp4)$/i;
@@ -36,6 +37,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // 动态接口永不进离线缓存，避免账号、后台与留言数据跨会话残留。
+  if (url.pathname.startsWith('/api/')) return;
 
   // 静态资产：先给缓存，再后台更新，第二次访问起直接命中
   if (ASSET_EXT.test(url.pathname) && req.destination !== 'document') {
@@ -61,7 +64,7 @@ self.addEventListener('fetch', (event) => {
       return res;
     }).catch(() => caches.match(req).then((hit) => {
       if (hit) return hit;
-      return req.mode === 'navigate' ? caches.match(ROOT + 'index.html') : undefined;
+      return req.mode === 'navigate' ? caches.match(ROOT + '404.html') : undefined;
     })),
   );
 });

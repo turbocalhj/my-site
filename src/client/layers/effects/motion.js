@@ -21,7 +21,7 @@
      01 滚动揭示
      ==================================================================== */
 
-  const REVEAL_SELECTOR = '.home-section, .home-work, .home-kb-card, .band, .card, .game-card, .event-card, .team-card';
+  const REVEAL_SELECTOR = '.home-section, .home-work, .home-kb-card, .band, .band > .panel, .card, .game-card, .event-card, .team-card, .foldercard, .stat, .proj-module, .kb-group';
   let revealObserver = null;
 
   function startReveal() {

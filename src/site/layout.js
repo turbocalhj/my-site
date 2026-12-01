@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { escapeHtml } from '../core/markdown.js';
 
 // 增量层：src/client/layers 下按 base / effects / modules / pages / account 分类，递归自动挂载
@@ -92,6 +93,25 @@ const NAV = [
   { key: 'updates', en: 'UPDATES', label: '日志', file: 'updates.html' },
 ];
 
+/** 全部页面分区，供构建时预生成合并图层包。 */
+export const ALL_SECTIONS = [...new Set([
+  ...NAV.flatMap((n) => [n.key, ...(n.children || []).map((c) => c.key)]),
+  'account', 'login', 'register', 'admin', 'tutorials', 'about', '404',
+])];
+
+export function layerFilesForSection(section, staticMode = false) {
+  return LAYER_FILES.filter((f) => (!staticMode || !f.startsWith('account/')) && layerAllowed(f, section));
+}
+
+function computeLayerBundleVersion(files) {
+  const hash = crypto.createHash('sha1');
+  for (const f of files) {
+    hash.update(f);
+    try { hash.update(fs.readFileSync(path.join(LAYER_DIR, f))); } catch { /* 忽略缺失图层 */ }
+  }
+  return hash.digest('hex').slice(0, 8);
+}
+
 const WAVES = `<svg class="waves" xmlns="http://www.w3.org/2000/svg" viewBox="0 24 150 28" preserveAspectRatio="none">
   <defs><path id="mm-wave" d="M-160 44c30 0 58-18 88-18s 58 18 88 18 58-18 88-18 58 18 88 18v44h-352z"/></defs>
   <g class="parallax">
@@ -106,9 +126,11 @@ export function renderPage({ ctx, title, desc, section, content, sidebar, toc, b
   const { url } = ctx;
   const assetVersion = (rel) => (ctx.assetVersion ? ctx.assetVersion(rel) : '0');
   const pageHref = (file) => url(file.split('/').filter(Boolean));
-  const layerFiles = LAYER_FILES.filter((f) => (!ctx.staticMode || !f.startsWith('account/')) && layerAllowed(f, section));
+  const layerFiles = layerFilesForSection(section, ctx.staticMode);
   const layerCss = layerFiles.filter((f) => f.endsWith('.css'));
   const layerJs = layerFiles.filter((f) => f.endsWith('.js'));
+  const layerBundleKey = `${section}${ctx.staticMode ? '-static' : ''}`;
+  const layerBundleVersion = computeLayerBundleVersion(layerFiles);
   const analytics = ctx.profile.integrations?.analytics || {};
   const analyticsHtml = analytics.provider === 'cloudflare' && analytics.token
     ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${JSON.stringify({ token: analytics.token }).replace(/</g, '\\u003c')}'></script>`
@@ -171,7 +193,7 @@ export function renderPage({ ctx, title, desc, section, content, sidebar, toc, b
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(ctx.profile.site.title)}</title>
+<title>${escapeHtml(title ? String(title).replace(/<[^>]*>/g, '') : ctx.profile.site.title)}</title>
 ${noindex ? '<meta name="robots" content="noindex,nofollow">' : ''}
 <meta name="description" content="${escapeHtml(desc || ctx.profile.site.description)}">
 <meta name="color-scheme" content="dark light">
@@ -185,12 +207,12 @@ ${noindex ? '<meta name="robots" content="noindex,nofollow">' : ''}
 <meta property="og:description" content="${escapeHtml(desc || ctx.profile.site.description)}">
 <meta property="og:url" content="__CANONICAL__">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="__SITE_URL__${url('assets', 'global-bg.jpg')}?v=${assetVersion('src/assets/global-bg.jpg')}">
+<meta property="og:image" content="__SITE_URL__${url('assets', 'og-cover.jpg')}?v=${assetVersion('src/assets/og-cover.jpg')}">
 <meta property="og:image:alt" content="${escapeHtml(ctx.profile.site.title)} · ${escapeHtml(ctx.profile.site.tagline)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escapeHtml(title)}">
 <meta name="twitter:description" content="${escapeHtml(desc || ctx.profile.site.description)}">
-<meta name="twitter:image" content="__SITE_URL__${url('assets', 'global-bg.jpg')}?v=${assetVersion('src/assets/global-bg.jpg')}">
+<meta name="twitter:image" content="__SITE_URL__${url('assets', 'og-cover.jpg')}?v=${assetVersion('src/assets/og-cover.jpg')}">
 <meta name="twitter:image:alt" content="${escapeHtml(ctx.profile.site.title)} · ${escapeHtml(ctx.profile.site.tagline)}">
 <script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org',
@@ -203,11 +225,11 @@ ${noindex ? '<meta name="robots" content="noindex,nofollow">' : ''}
   }).replace(/</g, '\\u003c')}</script>
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 <link rel="icon" href="${url('assets', 'p3r', 'favicon.ico')}" sizes="any">
-<link rel="preload" as="image" href="${url('assets', 'global-bg.jpg')}?v=${assetVersion('src/assets/global-bg.jpg')}" fetchpriority="high">
+${section === 'home' ? `<link rel="preload" as="image" href="${url('assets', 'global-bg.jpg')}?v=${assetVersion('src/assets/global-bg.jpg')}" fetchpriority="high">` : ''}
 <link rel="stylesheet" href="${url('assets', 'app.css')}?v=${assetVersion('src/client/app.css')}">
-${layers ? layerCss.map((f) => `<link rel="stylesheet" href="${url('assets', 'layers', ...f.split('/'))}?v=${assetVersion('src/client/layers/' + f)}">`).join('\n') : ''}
+${layers && layerCss.length ? `<link rel="stylesheet" href="${url('assets', 'layers', 'bundle', `${layerBundleKey}.css`)}?v=${layerBundleVersion}">` : ''}
 <link rel="preload" href="${url('assets', 'fonts', 'Urbanist-Variable.woff2')}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="${url('assets', 'fonts', 'NotoSansSC-subset.woff2')}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${url('assets', 'fonts', 'NotoSansSC-core.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="${url('manifest.webmanifest')}">
 ${ctx.profile.siteUrl ? `<link rel="alternate" type="application/rss+xml" title="${escapeHtml(ctx.profile.site.title)} · 技术记录" href="${url('feed.xml')}">` : ''}
 <script type="speculationrules">
@@ -219,7 +241,7 @@ ${ctx.profile.siteUrl ? `<link rel="alternate" type="application/rss+xml" title=
 <script>try{if(!sessionStorage.getItem('mm-boot')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('is-booting');}catch(e){}</script>
 </head>
 <body class="section-${section} ${bodyClass}" data-base="${url()}" data-search-index="${url('assets', 'search-index.json')}">
-<div class="site-bg" aria-hidden="true"><img src="${url('assets', 'global-bg.jpg')}?v=${assetVersion('src/assets/global-bg.jpg')}" alt="" fetchpriority="high" decoding="async"></div>
+<div class="site-bg" aria-hidden="true"><img src="${section === 'home' ? url('assets', 'global-bg.jpg') : url('assets', 'global-bg-blur.webp')}?v=${assetVersion(section === 'home' ? 'src/assets/global-bg.jpg' : 'src/assets/global-bg-blur.webp')}" alt="" ${section === 'home' ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></div>
 <div class="boot" id="boot" aria-hidden="true">
   <div class="boot-inner">
     <img class="boot-mark" src="${url('assets', 'p3r', 'memento-mori.svg')}" alt="Memento Mori" width="251" height="30">
@@ -286,7 +308,7 @@ ${section === 'games' || section === 'esports' ? '<canvas class="hero-particles"
 </div>
 <button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部">↑</button>
 <script src="${url('assets', 'app.js')}?v=${assetVersion('src/client/app.js')}" defer></script>
-${layers ? layerJs.map((f) => `<script src="${url('assets', 'layers', ...f.split('/'))}?v=${assetVersion('src/client/layers/' + f)}" defer></script>`).join('\n') : ''}
+${layers && layerJs.length ? `<script src="${url('assets', 'layers', 'bundle', `${layerBundleKey}.js`)}?v=${layerBundleVersion}" defer></script>` : ''}
 ${scripts.map((s) => `<script src="${s}" defer></script>`).join('\n')}
 ${analyticsHtml}
 </body>

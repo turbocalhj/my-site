@@ -7,7 +7,7 @@ import { createEngine, renderPlainMarkdown, escapeHtml } from './src/core/markdo
 import { loadVault, createLinkIndex } from './src/core/vault.js';
 import { createRedactor, isPrivateNote } from './src/core/privacy.js';
 import { buildRelations } from './src/core/relations.js';
-import { renderPage, makeUrl } from './src/site/layout.js';
+import { renderPage, makeUrl, ALL_SECTIONS, layerFilesForSection } from './src/site/layout.js';
 import { reloadPage, archivePage, knowledgePage, notePage, projectsPage, projectPage, aboutPage, folderPage, gamesPage, gameDetailPage, esportsPage, tutorialsPage, achievementsPage, messagesPage, accountPage, linksPage, acgPage, privatePage, updatesPage, momentsPage, authPage, adminPage, notFoundPage, graphPage, noteUrl, MAINLINE, PROJECT_FOLDERS, isProjectFolder } from './src/site/pages.js';
 
 const ROOT = import.meta.dirname;
@@ -478,16 +478,48 @@ if (!STATIC_MODE) {
 }
 writeFile('404.html', notFoundPage(ctx), { noindex: true });
 
+// 搜索索引拆成轻量元数据 + 按知识库分区的正文分片：首屏不下载全文。
+const shardByFolder = new Map();
+const shardList = [];
+const noteDescriptors = [];
+const seenSearchNote = new Set();
+for (const doc of searchDocs) {
+  if (!shardByFolder.has(doc.folder)) {
+    const key = `s${shardList.length}`;
+    const shard = { key, folder: doc.folder, href: url('assets', 'search', `${key}.json`), docs: [] };
+    shardByFolder.set(doc.folder, shard);
+    shardList.push(shard);
+  }
+  shardByFolder.get(doc.folder).docs.push(doc);
+  if (!seenSearchNote.has(doc.note)) {
+    seenSearchNote.add(doc.note);
+    noteDescriptors.push({
+      note: doc.note,
+      title: doc.title,
+      folder: doc.folder,
+      tags: doc.tags,
+      aliases: doc.aliases,
+      href: doc.href.split('#')[0],
+      index: doc.index,
+      shard: shardByFolder.get(doc.folder).key,
+    });
+  }
+}
 writeFile(path.join('assets', 'search-index.json'), JSON.stringify({
   builtAt: new Date().toISOString(),
-  notes: searchDocs,
+  notes: noteDescriptors,
   projects: projects.map((p) => ({ title: p.display, text: p.tagline, href: p.pageHref, category: p.category })),
+  shards: shardList.map(({ key, folder, href, docs }) => ({ key, folder, href, sections: docs.length })),
 }));
+for (const shard of shardList) {
+  writeFile(path.join('assets', 'search', `${shard.key}.json`), JSON.stringify({ docs: shard.docs }));
+}
 const minifyAsset = (file, loader) => esbuild.transformSync(
   fs.readFileSync(path.join(ROOT, file), 'utf8'),
   { loader, minify: true, legalComments: 'none' },
 ).code;
-writeFile(path.join('assets', 'app.css'), minifyAsset('src/client/app.css', 'css'));
+const notoExtRange = fs.readFileSync(path.join(ROOT, 'src/assets/fonts/noto-ext-range.txt'), 'utf8').trim();
+writeFile(path.join('assets', 'app.css'), minifyAsset('src/client/app.css', 'css').replaceAll('__NOTO_EXT_RANGE__', notoExtRange));
 writeFile(path.join('assets', 'app.js'), minifyAsset('src/client/app.js', 'js'));
 for (const name of ['auth.js', 'admin.js', 'graph.js', 'giscus.js']) {
   writeFile(path.join('assets', name), minifyAsset(`src/client/${name}`, 'js'));
@@ -511,6 +543,23 @@ if (fs.existsSync(layersDir)) {
       : src;
     writeFile(path.join('assets', 'layers', rel), out);
   }
+  // 每个页面分区合并为一个 CSS 包 + 一个 JS 包，页面不再逐层发起十几个小请求。
+  for (const section of ALL_SECTIONS) {
+    for (const staticMode of [false, true]) {
+      const key = `${section}${staticMode ? '-static' : ''}`;
+      const files = layerFilesForSection(section, staticMode);
+      for (const ext of ['css', 'js']) {
+        const source = files.filter((f) => f.endsWith(`.${ext}`))
+          .map((f) => fs.readFileSync(path.join(layersDir, f), 'utf8'))
+          .join(ext === 'js' ? '\n;\n' : '\n');
+        if (!source.trim()) continue;
+        writeFile(
+          path.join('assets', 'layers', 'bundle', `${key}.${ext}`),
+          esbuild.transformSync(source, { loader: ext, minify: true, legalComments: 'none' }).code,
+        );
+      }
+    }
+  }
 }
 fs.cpSync(path.join(ROOT, 'src/assets'), path.join(DIST, 'assets'), { recursive: true });
 const achievementsImages = path.join(ROOT, 'src/static/achievements');
@@ -518,19 +567,12 @@ if (fs.existsSync(achievementsImages)) {
   fs.cpSync(achievementsImages, path.join(DIST, 'assets/achievements'), { recursive: true });
 }
 fs.copyFileSync(path.join(ROOT, 'src/static/manifest.webmanifest'), path.join(DIST, 'manifest.webmanifest'));
-const buildId = crypto.createHash('sha1')
-  .update(fs.readFileSync(path.join(ROOT, 'src/client/app.css')))
-  .update(fs.readFileSync(path.join(ROOT, 'src/client/app.js')))
-  .digest('hex').slice(0, 10);
-fs.writeFileSync(
-  path.join(DIST, 'sw.js'),
-  fs.readFileSync(path.join(ROOT, 'src/static/sw.js'), 'utf8').replaceAll('__BUILD_ID__', buildId),
-);
 writeSeoFiles();
 writeFeed();
 
 // ---------- React 岛屿 ----------
 await bundleIslands();
+writeServiceWorker();
 
 async function bundleIslands() {
   const out = path.join(DIST, 'assets', 'islands.js');
@@ -553,6 +595,35 @@ async function bundleIslands() {
     logLevel: 'warning',
   });
   return fs.statSync(out).size;
+}
+
+/** 对全部公开产物取内容指纹；任何页面、数据或资产变化都会换掉 SW 缓存桶。 */
+function distFingerprint() {
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(abs);
+      else if (!/\.(?:br|gz)$/.test(entry.name)) files.push(abs);
+    }
+  };
+  walk(DIST);
+  const hash = crypto.createHash('sha1');
+  for (const file of files) {
+    hash.update(path.relative(DIST, file).replace(/\\/g, '/'));
+    hash.update(fs.readFileSync(file));
+  }
+  return hash.digest('hex').slice(0, 10);
+}
+
+function writeServiceWorker() {
+  const buildId = distFingerprint();
+  const sw = fs.readFileSync(path.join(ROOT, 'src/static/sw.js'), 'utf8')
+    .replaceAll('__BUILD_ID__', buildId)
+    .replaceAll('__APP_CSS_URL__', `${url('assets', 'app.css')}?v=${ctx.assetVersion('src/client/app.css')}`)
+    .replaceAll('__APP_JS_URL__', `${url('assets', 'app.js')}?v=${ctx.assetVersion('src/client/app.js')}`)
+    .replaceAll('__FAVICON_URL__', url('assets', 'p3r', 'favicon.ico'));
+  fs.writeFileSync(path.join(DIST, 'sw.js'), sw);
 }
 
 function pagePath(rel) {

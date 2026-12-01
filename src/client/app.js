@@ -29,10 +29,10 @@
     } else {
       const at = (ms, fn) => timers.push(setTimeout(fn, ms));
       requestAnimationFrame(() => boot.classList.add('is-on'));
-      at(1050, () => boot.classList.add('is-open'));
-      at(1500, () => boot.classList.add('is-text-out'));
-      at(2050, () => boot.classList.add('is-done'));
-      at(2500, finish);
+      at(750, () => boot.classList.add('is-open'));
+      at(1050, () => boot.classList.add('is-text-out'));
+      at(1450, () => boot.classList.add('is-done'));
+      at(1800, finish);
       const skip = () => finish();
       boot.addEventListener('click', skip);
       window.addEventListener('keydown', function onKey(e) {
@@ -222,8 +222,12 @@
   const input = $('#search-input');
   const results = $('#search-results');
   const openers = $$('#search-open, [data-search-open]');
-  let index = null;
+  let index = null;        // 轻量元数据：笔记描述符 + 项目 + 分片清单
+  let docs = null;         // 正文小节：首次搜索时并行加载分片并缓存
   let loading = null;
+  let docsLoading = null;
+  let debounceTimer = 0;
+  let renderSeq = 0;
   let sel = 0;
 
   function load() {
@@ -231,18 +235,49 @@
     if (!loading) {
       loading = fetch(document.body.dataset.searchIndex)
         .then((r) => r.json())
-        .then((data) => { index = data; return data; })
-        .catch(() => { index = { notes: [], projects: [] }; return index; });
+        .then((data) => {
+          index = data;
+          for (const n of index.notes) {
+            n._title = n.title.toLowerCase();
+            n._tags = (n.tags || []).join(' ').toLowerCase();
+            n._alias = (n.aliases || []).join(' ').toLowerCase();
+          }
+          return data;
+        })
+        .catch(() => { index = { notes: [], projects: [], shards: [] }; return index; });
     }
     return loading;
   }
 
+  // 首屏不下载全文；用户第一次搜索时才并行拉取按知识库拆好的正文分片。
+  function loadDocs() {
+    if (docs) return Promise.resolve(docs);
+    if (!docsLoading) {
+      docsLoading = load()
+        .then((idx) => Promise.all((idx.shards || []).map((s) =>
+          fetch(s.href).then((r) => r.json()).catch(() => ({ docs: [] })))))
+        .then((parts) => {
+          docs = parts.flatMap((p) => p.docs || []).map((d) => {
+            d._title = (d.title || '').toLowerCase();
+            d._sec = (d.sec || '').toLowerCase();
+            d._text = (d.text || '').toLowerCase();
+            d._tags = (d.tags || []).join(' ').toLowerCase();
+            d._alias = (d.aliases || []).join(' ').toLowerCase();
+            return d;
+          });
+          return docs;
+        })
+        .catch(() => { docs = []; return docs; });
+    }
+    return docsLoading;
+  }
+
   function score(doc, terms) {
-    const title = doc.title.toLowerCase();
-    const sec = (doc.sec || '').toLowerCase();
-    const text = (doc.text || '').toLowerCase();
-    const tags = (doc.tags || []).join(' ').toLowerCase();
-    const alias = (doc.aliases || []).join(' ').toLowerCase();
+    const title = doc._title || doc.title.toLowerCase();
+    const sec = doc._sec || (doc.sec || '').toLowerCase();
+    const text = doc._text || (doc.text || '').toLowerCase();
+    const tags = doc._tags || (doc.tags || []).join(' ').toLowerCase();
+    const alias = doc._alias || (doc.aliases || []).join(' ').toLowerCase();
     let s = 0;
     for (const t of terms) {
       const inText = text.includes(t);
@@ -290,9 +325,15 @@
 
   function render(q) {
     if (!index) return;
+    const seq = ++renderSeq;
     const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) { results.innerHTML = '<div class="search-empty">输入关键词开始搜索：命中会直接跳到对应小节</div>'; return; }
-    const hits = index.notes
+    if (!docs) {
+      results.innerHTML = '<div class="search-empty">正在加载搜索索引…</div>';
+      loadDocs().then(() => { if (seq === renderSeq) render(input.value); });
+      return;
+    }
+    const hits = docs
       .map((d) => ({ d, s: score(d, terms) }))
       .filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s);
@@ -358,7 +399,10 @@
   if (overlay && openers.length) {
     openers.forEach((btn) => btn.addEventListener('click', open));
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
-    input.addEventListener('input', () => render(input.value));
+    input.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => render(input.value), 120);
+    });
     input.addEventListener('keydown', (e) => {
       const items = $$('.sr-item', results);
       if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, items.length - 1); markSel(); }
@@ -393,24 +437,6 @@
     window.addEventListener('scroll', updateProgress, { passive: true });
     window.addEventListener('resize', updateProgress);
     updateProgress();
-  }
-
-  /* ---------- 滚动揭示（仅脚本可用时隐藏，避免脚本失败导致空白） ---------- */
-  if (!reduceMotion && 'IntersectionObserver' in window) {
-    const targets = $$('.card, .home-kb-card, .home-work, .foldercard, .stat, .proj-module, .kb-group, .band > .panel, .event-card, .team-card');
-    if (targets.length) {
-      document.documentElement.classList.add('has-reveal');
-      targets.forEach((el, i) => {
-        el.classList.add('reveal');
-        el.style.setProperty('--reveal-delay', `${Math.min(i % 6, 5) * 45}ms`);
-      });
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) { e.target.classList.add('is-revealed'); io.unobserve(e.target); }
-        });
-      }, { rootMargin: '0px 0px -28px 0px', threshold: 0.04 });
-      targets.forEach((el) => io.observe(el));
-    }
   }
 
   /* ---------- 数字滚动 ---------- */

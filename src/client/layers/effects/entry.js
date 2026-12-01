@@ -34,6 +34,7 @@
   var savedScroll = 0;
   var savedOverflow = '';
   var timer = 0;
+  var autoTimer = 0;
 
   function removeCover() {
     if (cover.parentNode) cover.parentNode.removeChild(cover);
@@ -79,6 +80,8 @@
     });
     focusEnter();
     bind();
+    // 未主动操作时 4.5 秒后自动揭幕，避免封面成为长期进入门槛
+    autoTimer = window.setTimeout(dismiss, 4500);
   }
 
   function focusables() {
@@ -139,6 +142,7 @@
   function dismiss() {
     if (!opened || closing) return;
     closing = true;
+    window.clearTimeout(autoTimer);
     unbind();
     cover.classList.remove('is-in');
     cover.classList.add('is-out');
