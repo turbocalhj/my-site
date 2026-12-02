@@ -35,6 +35,7 @@ dist/                 构建产物（已 gitignore）
 | 前端架构 | 主体零框架，筛选类交互用 React 19 增量岛屿；原生 CSS 设计令牌、明暗主题、响应式与 View Transition |
 | 服务与接口 | 零依赖 Node `http` 服务：MIME、ETag、Brotli/gzip 协商、缓存策略、路径越界防护；可选账号后台含 scrypt 密码、HMAC 会话与限流 |
 | 内容管理 | 管理员登录后可在说说页直接发布、编辑、删除说说与待办，保存后自动触发重建并刷新页面 |
+| 音乐播放器 | 首页站点入口卡片内置背景音乐：封面、进度、音量与上下曲；首次进入点击封面后自动播放，浏览器拦截时提示点击启动 |
 | 数据与离线 | GitHub 元数据与内容模型全部落成 JSON 快照，断网可复现同一份站点；Service Worker 提供离线回退 |
 | 工程流程 | SemVer、CHANGELOG、annotated tag、开发日志与可复用技能文档，功能按分支开发并 `--no-ff` 合并 |
 
@@ -110,7 +111,7 @@ npm run dev        # 构建 + 本地服务 → http://localhost:5173
 | `npm run vault` | 同步 Obsidian 知识库到 `.vault/`（已 gitignore） |
 | `npm run api` | 可选：启动账号与后台接口（5173，可用 `PORT` 覆盖） |
 
-当前 `npm run check` 覆盖 162 个页面、24,250 条链接与 2,112 个静态资源引用，全部可达。
+当前 `npm run check` 覆盖 162 个页面、24,250 条链接与 2,113 个静态资源引用，全部可达。
 
 ## 部署模式与知识库
 

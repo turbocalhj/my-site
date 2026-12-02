@@ -17,7 +17,7 @@ description: 维护 TURBO SPARK 的内容模型与构建数据管线：profile/g
 | `data/acg.json` | 四部作品档案 | `cn/sub/jp/en/medium/studio/director/date/official/accent` |
 | `data/updates.json` | 更新公告 | `entries[].date/title/summary/items` |
 | `data/links.json` | 友链分组 | `groups[].links[]` |
-| `data/music.json` | 首页播放器预留歌单 | `tracks[]`（音频放 `src/assets/audio/`） |
+| `data/music.json` | 首页音乐播放器歌单 | `tracks[].title/artist/src/cover`（音频与封面放 `src/assets/audio/`） |
 | `data/readmes/*.md` | GitHub README 快照 | 由 `npm run refresh` 抓取 |
 
 这些文件全部在构建期读取，断网可复现；改完必须 `node build.js` 验证。

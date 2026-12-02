@@ -57,6 +57,7 @@ const esportsData = readJson('data/esports.json', { titles: [], events: [], team
 const liquipediaData = readJson('data/esports-liquipedia.json', { titles: [], players: [], posters: [] });
 const linksData = readJson('data/links.json', { groups: [] });
 const momentsData = readJson('data/moments.json', { author: {}, status: {}, todos: [], moments: [] });
+const musicData = readJson('data/music.json', { tracks: [] });
 const updatesData = readJson('data/updates.json', { updated: '', entries: [] });
 const acgData = readJson('data/acg.json', { items: [] });
 
@@ -353,6 +354,7 @@ for (const wp of profile.localProjects || []) {
 stats.commits = projects.reduce((a, p) => a + (p.commitCount || 0), 0);
 ctx.projects = projects;
 ctx.games = gamesData.games || [];
+ctx.music = musicData;
 const mergedTitles = [...(esportsData.titles || [])];
 for (const t of (liquipediaData.titles || [])) {
   if (!mergedTitles.some((x) => x.key === t.key)) mergedTitles.push(t);
