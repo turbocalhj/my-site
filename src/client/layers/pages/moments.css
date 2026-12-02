@@ -63,3 +63,77 @@
   .page-moments .moment-meta { font-size: 10px; }
   .page-moments .moment-images { grid-template-columns: minmax(0, 1fr); }
 }
+/* 管理员在页面上直接编辑说说与待办 */
+.page-moments .moments-admin-bar {
+  display: flex; justify-content: space-between; align-items: center; gap: 14px;
+  margin: 0 0 18px; padding: 12px 16px; border: 1px dashed var(--line-strong);
+  border-radius: 12px; background: var(--card);
+}
+.page-moments .moments-admin-bar[hidden] { display: none; }
+.page-moments .moments-admin-bar > div { display: flex; flex-direction: column; gap: 3px; }
+.page-moments .moments-admin-bar b { font-size: 12px; color: var(--accent-soft); letter-spacing: 0.12em; }
+.page-moments .moments-admin-bar span { font-size: 11px; color: var(--faint); }
+.page-moments .moment-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.page-moments .moment-actions[hidden] { display: none; }
+.page-moments .moment-act {
+  padding: 3px 10px; border: 1px solid var(--line); border-radius: 99px;
+  background: transparent; color: var(--muted); font-size: 11px; cursor: pointer;
+}
+.page-moments .moment-act:hover { color: var(--text); border-color: var(--accent); }
+.page-moments .moment-act-danger:hover { color: #ff9b9b; border-color: #ff9b9b; }
+.page-moments .todo-box { padding: 0; cursor: default; }
+.page-moments .is-moments-admin .todo-box { cursor: pointer; }
+.page-moments .todo-box:disabled { opacity: 1; }
+.page-moments .todo-del {
+  margin-left: auto; padding: 0 2px; border: 0; background: transparent;
+  color: var(--faint); font-size: 14px; line-height: 1; cursor: pointer;
+}
+.page-moments .todo-del:hover { color: #ff9b9b; }
+.page-moments .todo-del[hidden], .page-moments .todo-add[hidden] { display: none; }
+.page-moments .todo-add { display: flex; gap: 8px; margin-top: 12px; }
+.page-moments .todo-add input {
+  flex: 1; min-width: 0; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px;
+  background: rgba(3, 8, 17, 0.4); color: var(--text); font-size: 12px;
+}
+.page-moments .todo-add input:focus { outline: none; border-color: var(--accent); }
+.page-moments .todo-add .btn { padding: 5px 10px; font-size: 11px; }
+
+.page-moments .moment-editor {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px;
+  background: rgba(2, 6, 14, 0.72); backdrop-filter: blur(8px);
+}
+.page-moments .moment-editor[hidden] { display: none; }
+.page-moments .moment-editor-box {
+  width: min(620px, 100%); max-height: calc(100svh - 48px); overflow: auto;
+  padding: 20px; border: 1px solid var(--line-strong); border-radius: 16px;
+  background: var(--bg-soft); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.45);
+}
+.page-moments .moment-editor-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.page-moments .moment-editor-head h2 { margin: 0; font-size: 18px; }
+.page-moments .moment-editor-close {
+  width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%;
+  background: transparent; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer;
+}
+.page-moments .moment-editor-close:hover { color: var(--text); border-color: var(--line-strong); }
+.page-moments .moment-editor-form { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.page-moments .moment-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.page-moments .moment-field textarea, .page-moments .moment-field input {
+  width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--line);
+  border-radius: 9px; background: rgba(3, 8, 17, 0.42); color: var(--text);
+  font: 13px/1.7 var(--font-sans); resize: vertical;
+}
+.page-moments .moment-field textarea:focus, .page-moments .moment-field input:focus {
+  outline: none; border-color: var(--accent);
+}
+.page-moments .moment-editor-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.page-moments .moment-editor-msg { margin: 0; font-size: 12px; color: var(--accent-soft); }
+.page-moments .moment-editor-msg.is-error { color: #ff9b9b; }
+.page-moments .moment-editor-msg[hidden] { display: none; }
+.page-moments .moment-editor-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.page-moments .moment-editor-actions .btn { min-width: 84px; }
+
+@media (max-width: 560px) {
+  .page-moments .moments-admin-bar { align-items: flex-start; flex-direction: column; }
+  .page-moments .moment-editor { padding: 12px; }
+  .page-moments .moment-editor-row { grid-template-columns: 1fr; }
+}

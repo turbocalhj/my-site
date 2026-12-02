@@ -1,6 +1,6 @@
 # TURBO SPARK 接口文档
 
-- 版本：v1.3.1
+- 版本：v1.4.0
 - 服务：`node server/index.js`（`npm run api`）
 - 默认地址：`http://127.0.0.1:5173`
 - 数据格式：请求与响应均为 `application/json; charset=utf-8`
@@ -175,6 +175,47 @@
 
 成功 `200 { "ok": true }`；不存在 `404 { "ok": false }`。
 
+### `GET /api/admin/moments`
+
+读取说说与待办数据（即 `data/moments.json` 的公开部分），用于 `/moments/` 页面的管理员编辑。
+
+```json
+{
+  "moments": [
+    { "id": 6, "date": "2026/11/28 20:30:45", "text": "……", "tags": ["建站"], "images": [] }
+  ],
+  "todos": [
+    { "text": "给搜索接入中文分词", "done": false }
+  ],
+  "updated": "2026-12-02"
+}
+```
+
+### `PUT /api/admin/moments`
+
+整体保存说说与待办，保存成功后自动排队一次构建，使静态页面即时更新。
+
+```json
+{
+  "moments": [
+    { "id": 7, "date": "2026/12/02 20:00:00", "text": "新说说", "tags": ["生活"], "images": [] }
+  ],
+  "todos": [
+    { "text": "新增待办", "done": false }
+  ]
+}
+```
+
+成功：`200 { "ok": true, "updated": "2026-12-02", "buildId": 3, "queued": false }`。
+
+| 字段 | 限制 |
+|---|---|
+| `moments` | ≤ 500 条；`id` 为唯一正整数；`text` 1-1000 字；标签 ≤ 10 个 |
+| `todos` | ≤ 100 条；`text` 1-200 字；`done` 布尔值 |
+| `images` | ≤ 6 个；支持站内相对路径或 http(s) 地址 |
+
+`author` / `status` 等展示配置不在此接口范围内，保持构建配置文件原值。
+
 ### `GET /api/admin/stats`
 
 ```json
@@ -230,10 +271,10 @@
 
 ### `POST /api/admin/build`
 
-触发一次 `node build.js`；构建中重复调用返回 409。
+触发一次 `node build.js`；若已有构建在运行，会排入队列并在当前构建结束后自动开始，返回 409 `{ "started": false, "queued": true, "buildId": 3 }`。
 
 ```json
-{ "started": true, "build": { "status": "running", "startedAt": "…", "finishedAt": null, "code": null, "log": [] } }
+{ "started": true, "queued": false, "buildId": 3, "build": { "id": 3, "status": "running", "startedAt": "…", "finishedAt": null, "code": null, "log": [] } }
 ```
 
 ### `GET /api/admin/build`

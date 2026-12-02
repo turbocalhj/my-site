@@ -2,6 +2,20 @@
 
 本项目从 v1.1.0 起遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 与 [Keep a Changelog](https://keepachangelog.com/lang/zh-CN/1.1.0/)；正式版本在合并 main 后打 `vX.Y.Z` tag。
 
+## [1.4.0] - 2026-12-02
+
+### Added
+
+- 说说页管理员模式：登录管理员后可在 `/moments/` 直接新增、编辑、删除说说，编辑正文、日期、标签与配图路径。
+- 待办交互：管理员可勾选完成、新增与删除待办，普通访客保持只读展示。
+- `GET/PUT /api/admin/moments`：读取/保存说说与待办，保存成功后自动排队一次构建。
+- 构建请求支持排队，并通过构建 `id` 让前端等待本次构建完成后再刷新。
+
+### Changed
+
+- 说说/待办保存后不再需要手动改 JSON 再构建；服务端写盘使用临时文件 + rename 原子替换。
+- `/moments/` 的管理 UI 仅在带后端的构建中输出，纯静态构建保持只读。
+
 ## [1.3.1] - 2026-12-02
 
 ### Fixed

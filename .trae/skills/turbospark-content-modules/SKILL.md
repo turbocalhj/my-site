@@ -54,6 +54,14 @@ description: 为 TURBO SPARK 增加内容模块：学习教程分页、游戏成
 - 服务端：`server/index.js` 的 `/api/messages`，GET 只返回 `public:true` 的条目；POST 校验昵称/留言/邮箱/网址、蜜罐 `hp`、每 IP 5 次/分钟限流，写入 `data/inbox.jsonl`；后台收件箱继续可查看/删除。
 - 样式：`src/client/layers/pages/messages.css`，1000px 居中，SAY HELLO 标题 + 全站留言列表 + 留言区表单。
 
+## 说说与待办（moments）
+
+- 数据：`data/moments.json`（author / status / todos / moments）；构建期由 `build.js` 读入 `ctx.moments`。
+- 页面：`pages.js` 的 `momentsPage(ctx)` → `/moments/`；`src/client/layers/pages/moments.js` + `moments.css`。
+- 管理员模式：非 `SITE_STATIC` 构建输出编辑 UI；`moments.js` 请求 `/api/auth/me`，仅 `admin` 显示编辑栏、说说操作与待办操作；普通访客只读。
+- 接口：`GET/PUT /api/admin/moments`；保存后 `requestBuild()` 自动排队重建，前端按 `buildId` 轮询构建完成后刷新。
+- 编辑字段：说说正文、日期、标签、配图路径；待办完成状态、文本新增/删除。图片只接受站内相对路径或 http(s) 地址。
+
 ## 更新日志（updates）
 
 - 页面：`pages.js` 的 `updatesPage(ctx)` → `updates.html`；采用 `.log-page` 垂直时间线：左侧日期（暖金色）、中间竖线、右侧卡片。

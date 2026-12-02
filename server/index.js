@@ -14,6 +14,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const INDEX_FILE = path.join(DIST, 'assets', 'search-index.json');
 const INBOX = path.join(ROOT, 'data', 'inbox.jsonl');
+const MOMENTS_FILE = path.join(ROOT, 'data', 'moments.json');
 const PORT = Number(process.env.PORT || 5173);
 const HOST = process.env.HOST || '127.0.0.1';
 const MAX_BODY = 32 * 1024;
@@ -287,7 +288,8 @@ async function handleApi(req, res, url) {
 /* ================= 账号 / 后台 ================= */
 
 const PROFILE_FILE = path.join(ROOT, 'data', 'profile.json');
-const buildState = { status: 'idle', startedAt: null, finishedAt: null, code: null, log: [] };
+const buildState = { id: 0, status: 'idle', startedAt: null, finishedAt: null, code: null, log: [] };
+let buildQueued = false;
 
 function sameOrigin(req) {
   const origin = req.headers.origin;
@@ -350,8 +352,78 @@ function pickText(value, max) {
   return typeof value === 'string' ? value.trim().slice(0, max) : undefined;
 }
 
-function runBuild() {
-  if (buildState.status === 'running') return false;
+function readMomentsFile() {
+  return JSON.parse(fs.readFileSync(MOMENTS_FILE, 'utf8'));
+}
+
+function saveMomentsFile(data) {
+  const tmp = `${MOMENTS_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n');
+  fs.renameSync(tmp, MOMENTS_FILE);
+}
+
+function cleanList(value, maxItems, maxLen) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => String(item ?? '').trim())
+    .filter(Boolean)
+    .slice(0, maxItems)
+    .map((item) => item.slice(0, maxLen));
+}
+
+function cleanImages(value) {
+  return cleanList(value, 6, 300)
+    .map((src) => {
+      if (/^https?:\/\//i.test(src)) return src;
+      if (/^[a-z0-9_./-]+$/i.test(src) && !src.includes('..')) return src.replace(/^\/+/, '');
+      return '';
+    })
+    .filter(Boolean);
+}
+
+/** 说说/待办的写入口只收结构化字段，避免作者、状态等构建配置被客户端覆盖。 */
+function sanitizeMomentsPayload(body) {
+  if (!Array.isArray(body.moments) || !Array.isArray(body.todos)) {
+    throw new Error('moments 与 todos 必须是数组');
+  }
+  const seen = new Set();
+  const moments = body.moments.slice(0, 500).map((raw, index) => {
+    const id = Number(raw && raw.id);
+    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) throw new Error(`第 ${index + 1} 条说说的 id 无效`);
+    seen.add(id);
+    const text = String((raw && raw.text) || '').trim().slice(0, 1000);
+    if (!text) throw new Error(`第 ${index + 1} 条说说内容不能为空`);
+    return {
+      id,
+      date: String((raw && raw.date) || '').trim().slice(0, 40),
+      text,
+      tags: cleanList(raw && raw.tags, 10, 24),
+      images: cleanImages(raw && raw.images),
+    };
+  });
+  const todos = body.todos.slice(0, 100).map((raw, index) => {
+    const text = String((raw && raw.text) || '').trim().slice(0, 200);
+    if (!text) throw new Error(`第 ${index + 1} 条待办内容不能为空`);
+    return { text, done: !!(raw && raw.done) };
+  });
+  return { moments, todos };
+}
+
+function updateMoments(body) {
+  const current = readMomentsFile();
+  const clean = sanitizeMomentsPayload(body);
+  const next = {
+    ...current,
+    updated: new Date().toISOString().slice(0, 10),
+    moments: clean.moments,
+    todos: clean.todos,
+  };
+  saveMomentsFile(next);
+  return next;
+}
+
+function startBuild() {
+  buildState.id += 1;
   buildState.status = 'running';
   buildState.startedAt = new Date().toISOString();
   buildState.finishedAt = null;
@@ -371,8 +443,18 @@ function runBuild() {
     buildState.status = code === 0 ? 'done' : 'error';
     buildState.code = code;
     buildState.finishedAt = new Date().toISOString();
+    if (buildQueued) { buildQueued = false; startBuild(); }
   });
-  return true;
+}
+
+/** 构建请求串行排队：说说保存后立即请求重建，避免与正在运行的构建抢 dist。 */
+function requestBuild() {
+  if (buildState.status === 'running') {
+    buildQueued = true;
+    return { started: false, queued: true, buildId: buildState.id + 1 };
+  }
+  startBuild();
+  return { started: true, queued: false, buildId: buildState.id };
 }
 
 /** 注册流程串行化：首个用户判定与写入必须原子，避免并发注册出现双管理员或重复邮箱。 */
@@ -465,6 +547,18 @@ async function handleAccountApi(req, res, url) {
       return json(res, ok ? 200 : 404, { ok });
     }
 
+    if (url.pathname === '/api/admin/moments' && req.method === 'GET') {
+      const data = readMomentsFile();
+      return json(res, 200, { moments: data.moments || [], todos: data.todos || [], updated: data.updated || '' });
+    }
+
+    if (url.pathname === '/api/admin/moments' && req.method === 'PUT') {
+      const body = await readBody(req);
+      const saved = updateMoments(body);
+      const build = requestBuild();
+      return json(res, 200, { ok: true, updated: saved.updated, buildId: build.buildId, queued: build.queued });
+    }
+
     if (url.pathname === '/api/admin/stats' && req.method === 'GET') {
       const dist = fs.existsSync(DIST) ? walk(DIST) : { files: 0, bytes: 0 };
       let builtAt = null;
@@ -482,7 +576,7 @@ async function handleAccountApi(req, res, url) {
         inbox: readInbox().length,
         users: auth.countUsers(),
         uptime: Math.round(process.uptime()),
-        build: { status: buildState.status, startedAt: buildState.startedAt, finishedAt: buildState.finishedAt, code: buildState.code },
+        build: { id: buildState.id, status: buildState.status, startedAt: buildState.startedAt, finishedAt: buildState.finishedAt, code: buildState.code },
         admin: admin.email,
       });
     }
@@ -520,8 +614,8 @@ async function handleAccountApi(req, res, url) {
     }
 
     if (url.pathname === '/api/admin/build' && req.method === 'POST') {
-      const started = runBuild();
-      return json(res, started ? 202 : 409, { started, build: buildState });
+      const result = requestBuild();
+      return json(res, result.started ? 202 : 409, { ...result, build: buildState });
     }
 
     if (url.pathname === '/api/admin/build' && req.method === 'GET') {
@@ -560,10 +654,13 @@ function serveStatic(req, res, url) {
   const ext = path.extname(file).toLowerCase();
   const etag = `W/"${stat.size}-${Math.round(stat.mtimeMs)}"`;
   const immutable = /\.(woff2|webp|png|jpg|jpeg|ico|mp4|svg)$/.test(file);
+  const cacheControl = ext === '.html'
+    ? 'no-cache'
+    : (immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
   const headers = {
     ...SECURITY_HEADERS,
     'Content-Type': MIME[ext] || 'application/octet-stream',
-    'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
+    'Cache-Control': cacheControl,
     ETag: etag,
     Vary: 'Accept-Encoding',
   };

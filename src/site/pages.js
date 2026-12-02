@@ -1568,12 +1568,13 @@ export function momentsPage(ctx) {
   const todos = data.todos || [];
   const doneCount = todos.filter((t) => t.done).length;
 
+  const adminUi = !ctx.staticMode;
   const cards = list.map((m) => {
     const images = (m.images || [])
       .map((src) => `<img src="${ctx.url(...String(src).split('/').filter(Boolean))}" alt="说说配图" loading="lazy" decoding="async">`)
       .join('');
     const tags = (m.tags || []).map((t) => `<span class="moment-tag">${escapeHtml(t)}</span>`).join('');
-    return `<article class="moment-card">
+    return `<article class="moment-card" data-moment-id="${m.id}">
   <header class="moment-head">
     <div class="moment-author">
       <span class="moment-avatar" aria-hidden="true">${escapeHtml(author.initials || 'TS')}</span>
@@ -1584,10 +1585,20 @@ export function momentsPage(ctx) {
   <p class="moment-text">${escapeHtml(m.text)}</p>
   ${images ? `<div class="moment-images">${images}</div>` : ''}
   ${tags ? `<div class="moment-tags">${tags}</div>` : ''}
+  ${adminUi ? `<div class="moment-actions" data-moment-actions hidden>
+    <button type="button" class="moment-act" data-moment-edit>编辑</button>
+    <button type="button" class="moment-act moment-act-danger" data-moment-delete>删除</button>
+  </div>` : ''}
 </article>`;
   }).join('');
 
-  const todoItems = todos.map((t) => `<li class="${t.done ? 'is-done' : ''}"><span class="todo-box" aria-hidden="true"></span><span>${escapeHtml(t.text)}</span></li>`).join('');
+  const todoItems = todos.map((t, index) => `<li class="${t.done ? 'is-done' : ''}" data-todo-index="${index}">
+    ${adminUi
+      ? `<button class="todo-box" type="button" data-todo-toggle aria-label="${t.done ? '标记为未完成' : '标记为完成'}" aria-pressed="${t.done}" disabled></button>`
+      : '<span class="todo-box" aria-hidden="true"></span>'}
+    <span class="todo-text">${escapeHtml(t.text)}</span>
+    ${adminUi ? '<button class="todo-del" type="button" data-todo-delete aria-label="删除待办" hidden>×</button>' : ''}
+  </li>`).join('');
 
   const content = `
 <section class="moments-hero">
@@ -1595,6 +1606,10 @@ export function momentsPage(ctx) {
   <h1>MOMENT<span class="moments-hero-cn">说说</span></h1>
   <p class="moments-sub">一些碎碎念，随手记。</p>
 </section>
+${adminUi ? `<div class="moments-admin-bar" data-moments-admin hidden>
+  <div><b>管理员模式</b><span>在页面上直接编辑，保存后自动重建</span></div>
+  <button class="btn btn-primary" type="button" data-moment-new>写说说</button>
+</div>` : ''}
 <div class="moments-layout">
   <main class="moments-feed">${cards}</main>
   <aside class="moments-side">
@@ -1610,13 +1625,38 @@ export function momentsPage(ctx) {
       <h3 class="side-card-title">待办 (${todos.length})</h3>
       <p class="todo-progress">已完成 ${doneCount} / ${todos.length}</p>
       <ul class="todo-list">${todoItems}</ul>
+      ${adminUi ? `<form class="todo-add" data-todo-add hidden>
+        <input type="text" name="todo" maxlength="200" placeholder="新增待办…" aria-label="新增待办">
+        <button type="submit" class="btn btn-ghost">添加</button>
+      </form>` : ''}
     </section>
     <section class="side-card about-card">
       <h3 class="side-card-title">关于这里</h3>
-      <p>记录一些不想写成正式笔记的碎片：今天改了什么、学到什么、玩了什么。数据在 <code>data/moments.json</code>，改完重新构建即可。</p>
+      <p>记录一些不想写成正式笔记的碎片：今天改了什么、学到什么、玩了什么。管理员登录后可直接在页面上编辑，保存后自动重建。</p>
     </section>
   </aside>
-</div>`;
+</div>
+${adminUi ? `<div class="moment-editor" id="moment-editor" hidden>
+  <div class="moment-editor-box" role="dialog" aria-modal="true" aria-labelledby="moment-editor-title">
+    <header class="moment-editor-head">
+      <h2 id="moment-editor-title">写说说</h2>
+      <button type="button" class="moment-editor-close" data-editor-close aria-label="关闭">×</button>
+    </header>
+    <form class="moment-editor-form" id="moment-form">
+      <label class="moment-field">内容<textarea name="text" rows="6" maxlength="1000" required placeholder="此刻想记录点什么…"></textarea></label>
+      <div class="moment-editor-row">
+        <label class="moment-field">日期<input type="text" name="date" maxlength="40" placeholder="2026/12/02 20:00:00"></label>
+        <label class="moment-field">标签<input type="text" name="tags" maxlength="200" placeholder="建站, 生活"></label>
+      </div>
+      <label class="moment-field">配图路径<input type="text" name="images" maxlength="300" placeholder="assets/moments/xxx.png，多张用逗号分隔"></label>
+      <p class="moment-editor-msg" data-editor-msg hidden></p>
+      <footer class="moment-editor-actions">
+        <button type="button" class="btn btn-ghost" data-editor-cancel>取消</button>
+        <button type="submit" class="btn btn-primary" data-editor-save>发布</button>
+      </footer>
+    </form>
+  </div>
+</div>` : ''}`;
 
   return renderPageWrap(ctx, {
     title: '说说 · ' + ctx.profile.site.title,

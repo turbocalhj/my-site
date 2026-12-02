@@ -40,6 +40,7 @@ npm run api          # http://127.0.0.1:5173
 | POST | `/api/auth/logout` | 清 Cookie、`sessionVersion++` |
 | GET | `/api/admin/inbox` | 留言列表（倒序） |
 | POST | `/api/admin/inbox/delete` | 删除留言 |
+| GET/PUT | `/api/admin/moments` | 读取/整体保存说说与待办；PUT 后自动排队构建 |
 | GET | `/api/admin/stats` | dist 文件/体积/索引/留言/用户/构建状态 |
 | GET/PUT | `/api/admin/config` | 读取/合并允许的站点字段 |
 | POST/GET | `/api/admin/build` | 触发 `node build.js` / 轮询日志（保留 240 行） |
@@ -53,7 +54,8 @@ npm run api          # http://127.0.0.1:5173
 - 登录/注册/联系表单按 IP 限流；留言表单 5 次/分。
 - 管理员接口统一 `requireAdmin`；普通用户 403。
 - 配置写入用 `.tmp` + rename 原子替换，只接受白名单字段。
-- 触发构建用 `spawn`，保留有限日志；不要拼接 shell 字符串。
+- 说说/待办写入同样使用 `.tmp` + rename；`/api/admin/moments` PUT 会覆盖 `moments` 与 `todos`，`author` / `status` 等展示配置保持原值。
+- 触发构建用 `spawn`，保留有限日志；不要拼接 shell 字符串。构建请求通过 `buildQueued` 排队，`buildState.id` 用于前端等待目标构建完成。
 
 ## 扩展一个 API 的步骤
 
