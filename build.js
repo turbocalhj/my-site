@@ -510,6 +510,7 @@ for (const doc of searchDocs) {
 writeFile(path.join('assets', 'search-index.json'), JSON.stringify({
   builtAt: new Date().toISOString(),
   notes: noteDescriptors,
+  sectionCount: searchDocs.length,
   projects: projects.map((p) => ({ title: p.display, text: p.tagline, href: p.pageHref, category: p.category })),
   shards: shardList.map(({ key, folder, href, docs }) => ({ key, folder, href, sections: docs.length })),
 }));
@@ -563,7 +564,12 @@ if (fs.existsSync(layersDir)) {
     }
   }
 }
-fs.cpSync(path.join(ROOT, 'src/assets'), path.join(DIST, 'assets'), { recursive: true });
+/** 字体源料（subset）只用于生成 core/ext，不随站点发布。 */
+const ASSET_COPY_SKIP = new Set(['NotoSansSC-subset.woff2', 'noto-ext-range.txt']);
+fs.cpSync(path.join(ROOT, 'src/assets'), path.join(DIST, 'assets'), {
+  recursive: true,
+  filter: (src) => !ASSET_COPY_SKIP.has(path.basename(src)),
+});
 const achievementsImages = path.join(ROOT, 'src/static/achievements');
 if (fs.existsSync(achievementsImages)) {
   fs.cpSync(achievementsImages, path.join(DIST, 'assets/achievements'), { recursive: true });

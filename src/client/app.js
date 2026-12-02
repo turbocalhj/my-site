@@ -4,6 +4,14 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rafThrottle = (fn) => {
+    let queued = false;
+    return (...args) => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; fn(...args); });
+    };
+  };
 
   /* ---------- 载入：Memento Mori 白屏 → 蓝潮覆盖 ---------- */
   const booting = document.documentElement.classList.contains('is-booting');
@@ -71,9 +79,9 @@
   const topbar = $('.topbar');
   const hero = $('.home-hero');
   if (topbar && hero) {
-    const onScroll = () => {
+    const onScroll = rafThrottle(() => {
       topbar.classList.toggle('is-solid', window.scrollY > hero.offsetHeight - 120);
-    };
+    });
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
@@ -323,13 +331,45 @@
     return body;
   }
 
+  /** 元数据（标题/标签/别名）先出一批结果，正文分片在后台加载后再补全文命中。 */
+  function renderQuick(terms) {
+    const hits = index.notes
+      .map((d) => {
+        const title = d._title || '';
+        const tags = d._tags || '';
+        const alias = d._alias || '';
+        let s = 0;
+        for (const t of terms) {
+          if (!title.includes(t) && !tags.includes(t) && !alias.includes(t)) return null;
+          if (title === t) s += 34;
+          else if (title.includes(t)) s += 12;
+          if (alias.includes(t)) s += 10;
+          if (tags.includes(t)) s += 4;
+        }
+        return { d, s };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 8);
+    if (!hits.length) {
+      results.innerHTML = '<div class="search-empty">正在检索全文…</div>';
+      return;
+    }
+    results.innerHTML = hits.map(({ d }) => `<a class="sr-item" href="${d.href}">
+        <div><span class="sr-title">${hi(d.title, terms)}</span><span class="sr-path">${esc(d.folder)}</span><span class="sr-kind">笔记</span></div>
+        <div class="sr-snip">${hi((d.tags || []).slice(0, 3).join(' · ') || d.folder || '', terms)}</div></a>`).join('')
+      + '<div class="search-empty">正在检索全文…</div>';
+    sel = 0;
+    markSel();
+  }
+
   function render(q) {
     if (!index) return;
     const seq = ++renderSeq;
     const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) { results.innerHTML = '<div class="search-empty">输入关键词开始搜索：命中会直接跳到对应小节</div>'; return; }
     if (!docs) {
-      results.innerHTML = '<div class="search-empty">正在加载搜索索引…</div>';
+      renderQuick(terms);
       loadDocs().then(() => { if (seq === renderSeq) render(input.value); });
       return;
     }
@@ -429,11 +469,11 @@
   /* ---------- 滚动进度 ---------- */
   const progress = $('.progress');
   if (progress) {
-    const updateProgress = () => {
+    const updateProgress = rafThrottle(() => {
       const doc = document.documentElement;
       const max = doc.scrollHeight - doc.clientHeight;
       progress.style.width = max > 0 ? `${(doc.scrollTop / max) * 100}%` : '0%';
-    };
+    });
     window.addEventListener('scroll', updateProgress, { passive: true });
     window.addEventListener('resize', updateProgress);
     updateProgress();
@@ -466,7 +506,7 @@
   /* ---------- 回到顶部 ---------- */
   const toTop = $('#back-to-top');
   if (toTop) {
-    const syncTop = () => toTop.classList.toggle('is-visible', window.scrollY > 560);
+    const syncTop = rafThrottle(() => toTop.classList.toggle('is-visible', window.scrollY > 560));
     window.addEventListener('scroll', syncTop, { passive: true });
     syncTop();
     toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }));

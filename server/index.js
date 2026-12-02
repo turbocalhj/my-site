@@ -69,19 +69,45 @@ function loadIndex() {
   return cachedIndex;
 }
 
+let cachedDocs = null;
+let cachedDocsMtime = 0;
+
+/** 正文分片按需加载并缓存：search-index.json 只存笔记描述符，全文在 assets/search/*.json。 */
+function loadSearchDocs(index) {
+  const stat = fs.statSync(INDEX_FILE);
+  if (cachedDocs && stat.mtimeMs === cachedDocsMtime) return cachedDocs;
+  const docs = [];
+  for (const shard of index.shards || []) {
+    try {
+      const file = path.resolve(DIST, '.' + String(shard.href || ''));
+      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (Array.isArray(data.docs)) docs.push(...data.docs);
+    } catch { /* 单个分片缺失时跳过，其余分片仍可检索 */ }
+  }
+  cachedDocs = docs;
+  cachedDocsMtime = stat.mtimeMs;
+  return docs;
+}
+
 function score(doc, terms) {
   const title = String(doc.title || '').toLowerCase();
   const sec = String(doc.sec || '').toLowerCase();
   const text = String(doc.text || '').toLowerCase();
+  const tags = String((doc.tags || []).join(' ')).toLowerCase();
+  const aliases = String((doc.aliases || []).join(' ')).toLowerCase();
   let total = 0;
   for (const term of terms) {
     const inTitle = title.includes(term);
     const inSec = sec.includes(term);
     const inText = text.includes(term);
-    if (!inTitle && !inSec && !inText) return 0;
+    const inTags = tags.includes(term);
+    const inAliases = aliases.includes(term);
+    if (!inTitle && !inSec && !inText && !inTags && !inAliases) return 0;
     if (title === term || sec === term) total += 34;
     else if (inTitle) total += 12;
+    if (inAliases) total += 10;
     if (inSec) total += 7;
+    if (inTags) total += 4;
     let n = 0;
     let at = text.indexOf(term);
     while (at >= 0 && n < 6) { n++; at = text.indexOf(term, at + term.length); }
@@ -90,29 +116,62 @@ function score(doc, terms) {
   return total;
 }
 
+function makeSnippet(text, terms) {
+  const lower = text.toLowerCase();
+  let at = -1;
+  for (const term of terms) {
+    const hit = lower.indexOf(term);
+    if (hit >= 0 && (at < 0 || hit < at)) at = hit;
+  }
+  if (at < 0) at = 0;
+  const from = Math.max(0, at - 40);
+  let out = text.slice(from, from + 140);
+  if (from > 0) out = '…' + out;
+  if (from + 140 < text.length) out += '…';
+  return out;
+}
+
 function search(query, limit) {
   const terms = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
   const index = loadIndex();
-  return index.notes
+  const docs = loadSearchDocs(index);
+  const hits = docs
     .map((doc) => ({ doc, score: score(doc, terms) }))
     .filter((hit) => hit.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, Math.min(Math.max(Number(limit) || 12, 1), 50))
-    .map(({ doc, score: s }) => ({
-      title: doc.title,
-      section: doc.sec,
-      folder: doc.folder,
-      href: doc.href,
-      score: s,
-      snippet: String(doc.text || '').slice(0, 140),
-    }));
+    .sort((a, b) => b.score - a.score);
+  const perNote = new Map();
+  const picked = [];
+  const max = Math.min(Math.max(Number(limit) || 12, 1), 50);
+  for (const hit of hits) {
+    const count = perNote.get(hit.doc.note) || 0;
+    if (count >= 2) continue;
+    perNote.set(hit.doc.note, count + 1);
+    picked.push(hit);
+    if (picked.length >= max) break;
+  }
+  return picked.map(({ doc, score: s }) => ({
+    note: doc.note,
+    title: doc.title,
+    section: doc.sec,
+    sec: doc.sec,
+    folder: doc.folder,
+    href: doc.href,
+    score: s,
+    snippet: makeSnippet(String(doc.text || ''), terms),
+  }));
 }
 
 /* ---------- 简易限流：每个 IP 每分钟最多 5 次提交 ---------- */
 const buckets = new Map();
+function pruneBuckets(now = Date.now(), windowMs = 60_000) {
+  for (const [key, list] of buckets) {
+    if (!list.some((t) => now - t < windowMs)) buckets.delete(key);
+  }
+}
 function allow(ip, max = 5) {
   const now = Date.now();
+  if (buckets.size > 256) pruneBuckets(now);
   const list = (buckets.get(ip) || []).filter((t) => now - t < 60_000);
   if (list.length >= max) { buckets.set(ip, list); return false; }
   list.push(now);
@@ -166,7 +225,7 @@ async function handleApi(req, res, url) {
     const index = loadIndex();
     return json(res, 200, {
       notes: new Set(index.notes.map((n) => n.note)).size,
-      sections: index.notes.length,
+      sections: index.sectionCount || index.notes.length,
       projects: index.projects.length,
       builtAt: index.builtAt,
     });
@@ -316,6 +375,14 @@ function runBuild() {
   return true;
 }
 
+/** 注册流程串行化：首个用户判定与写入必须原子，避免并发注册出现双管理员或重复邮箱。 */
+let registerChain = Promise.resolve();
+function serializeRegister(task) {
+  const run = registerChain.then(task, task);
+  registerChain = run.then(() => undefined, () => undefined);
+  return run;
+}
+
 async function handleAccountApi(req, res, url) {
   try {
     res.tsPrivateApi = true; // 账号接口不回 CORS 通配，避免被任意站点探测
@@ -334,20 +401,22 @@ async function handleAccountApi(req, res, url) {
       if (process.env.ALLOW_REGISTER === '0') return json(res, 403, { error: '注册已关闭' });
       if (!auth.rateLimit(`reg:${ip}`, 5, 60_000)) return json(res, 429, { error: '操作过于频繁' });
       const body = await readBody(req);
-      const isFirst = auth.countUsers() === 0;
-      // 首个注册者默认成为管理员；设了 ADMIN_SETUP_TOKEN 时必须带对口令
-      if (isFirst && process.env.ADMIN_SETUP_TOKEN && String(body.setupToken || '') !== process.env.ADMIN_SETUP_TOKEN) {
-        return json(res, 403, { error: '管理员初始化口令不正确' });
-      }
-      const isAdmin = isFirst || (process.env.ADMIN_EMAIL && String(body.email || '').toLowerCase() === process.env.ADMIN_EMAIL.toLowerCase());
-      const user = await auth.createUser({
-        email: body.email,
-        password: body.password,
-        name: body.name,
-        role: isAdmin ? 'admin' : 'user',
+      return serializeRegister(async () => {
+        const isFirst = auth.countUsers() === 0;
+        // 首个注册者默认成为管理员；设了 ADMIN_SETUP_TOKEN 时必须带对口令
+        if (isFirst && process.env.ADMIN_SETUP_TOKEN && String(body.setupToken || '') !== process.env.ADMIN_SETUP_TOKEN) {
+          return json(res, 403, { error: '管理员初始化口令不正确' });
+        }
+        const isAdmin = isFirst || (process.env.ADMIN_EMAIL && String(body.email || '').toLowerCase() === process.env.ADMIN_EMAIL.toLowerCase());
+        const user = await auth.createUser({
+          email: body.email,
+          password: body.password,
+          name: body.name,
+          role: isAdmin ? 'admin' : 'user',
+        });
+        auth.issueSession(res, user, req.headers['x-forwarded-proto'] === 'https');
+        return json(res, 201, { user });
       });
-      auth.issueSession(res, user, req.headers['x-forwarded-proto'] === 'https');
-      return json(res, 201, { user });
     }
 
     if (url.pathname === '/api/auth/login' && req.method === 'POST') {
@@ -466,7 +535,12 @@ async function handleAccountApi(req, res, url) {
 }
 
 function serveStatic(req, res, url) {
-  let rel = decodeURIComponent(url.pathname);
+  let rel;
+  try { rel = decodeURIComponent(url.pathname); }
+  catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+    return res.end('bad request');
+  }
   if (rel.endsWith('/')) rel += 'index.html';
   const file = path.resolve(DIST, '.' + rel);
   if (!file.startsWith(DIST + path.sep)) { res.writeHead(403); return res.end('forbidden'); }
@@ -496,19 +570,20 @@ function serveStatic(req, res, url) {
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
 
   const accept = String(req.headers['accept-encoding'] || '');
-  let body;
+  let bodyFile = file;
   if (accept.includes('br') && fs.existsSync(file + '.br')) {
     headers['Content-Encoding'] = 'br';
-    body = fs.readFileSync(file + '.br');
+    bodyFile = file + '.br';
   } else if (accept.includes('gzip') && fs.existsSync(file + '.gz')) {
     headers['Content-Encoding'] = 'gzip';
-    body = fs.readFileSync(file + '.gz');
-  } else {
-    body = fs.readFileSync(file);
+    bodyFile = file + '.gz';
   }
-  headers['Content-Length'] = body.length;
+  headers['Content-Length'] = fs.statSync(bodyFile).size;
   res.writeHead(200, headers);
-  res.end(req.method === 'HEAD' ? undefined : body);
+  if (req.method === 'HEAD') { res.end(); return; }
+  const stream = fs.createReadStream(bodyFile);
+  stream.on('error', () => res.destroy());
+  stream.pipe(res);
 }
 
 const server = http.createServer(async (req, res) => {  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);

@@ -72,9 +72,13 @@ export function countUsers() {
 export async function createUser({ email, password, name, role = 'user', avatar = '/assets/avatar/default.svg', bio = '' }) {
   const normalized = String(email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized)) throw new Error('邮箱格式不正确');
-  if (String(password || '').length < 8) throw new Error('密码至少 8 位');
+  const passwordText = String(password || '');
+  if (passwordText.length < 8 || passwordText.length > 128) throw new Error('密码长度需为 8-128 位');
   if (findUser(normalized)) throw new Error('该邮箱已注册');
   const salt = crypto.randomBytes(16).toString('hex');
+  const passwordHash = await hash(passwordText, salt);
+  // scrypt 是异步的，等待期间可能有同邮箱请求进入：写入前再查一次，避免并发重复注册。
+  if (findUser(normalized)) throw new Error('该邮箱已注册');
   const user = {
     id: crypto.randomUUID(),
     email: normalized,
@@ -83,7 +87,7 @@ export async function createUser({ email, password, name, role = 'user', avatar 
     bio: String(bio || '').trim().slice(0, 160),
     role,
     salt,
-    hash: await hash(password, salt),
+    hash: passwordHash,
     createdAt: new Date().toISOString(),
     sessionVersion: 1,
   };
@@ -104,9 +108,10 @@ export async function verifyPassword(email, password) {
 export async function setPassword(userId, password) {
   const user = db.users.find((u) => u.id === userId);
   if (!user) throw new Error('用户不存在');
-  if (String(password || '').length < 8) throw new Error('密码至少 8 位');
+  const passwordText = String(password || '');
+  if (passwordText.length < 8 || passwordText.length > 128) throw new Error('密码长度需为 8-128 位');
   user.salt = crypto.randomBytes(16).toString('hex');
-  user.hash = await hash(password, user.salt);
+  user.hash = await hash(passwordText, user.salt);
   user.sessionVersion += 1;
   save();
 }
@@ -131,9 +136,10 @@ export async function changePassword(userId, currentPassword, nextPassword) {
   if (attempt.length !== expected.length || !crypto.timingSafeEqual(attempt, expected)) {
     throw new Error('当前密码不正确');
   }
-  if (String(nextPassword || '').length < 8) throw new Error('新密码至少 8 位');
+  const nextText = String(nextPassword || '');
+  if (nextText.length < 8 || nextText.length > 128) throw new Error('新密码长度需为 8-128 位');
   user.salt = crypto.randomBytes(16).toString('hex');
-  user.hash = await hash(nextPassword, user.salt);
+  user.hash = await hash(nextText, user.salt);
   user.sessionVersion += 1;
   save();
   return publicUser(user);
@@ -224,6 +230,11 @@ const buckets = new Map();
 
 export function rateLimit(key, limit = 8, windowMs = 60_000) {
   const now = Date.now();
+  if (buckets.size > 512) {
+    for (const [k, list] of buckets) {
+      if (!list.some((t) => now - t < windowMs)) buckets.delete(k);
+    }
+  }
   const list = (buckets.get(key) || []).filter((t) => now - t < windowMs);
   if (list.length >= limit) { buckets.set(key, list); return false; }
   list.push(now);

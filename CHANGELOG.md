@@ -1,6 +1,27 @@
 # Changelog
 
-本项目从 v1.1.0 起遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 与 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；正式版本在合并 main 后打 `vX.Y.Z` tag。
+本项目从 v1.1.0 起遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 与 [Keep a Changelog](https://keepachangelog.com/lang/zh-CN/1.1.0/)；正式版本在合并 main 后打 `vX.Y.Z` tag。
+
+## [1.3.1] - 2026-12-02
+
+### Fixed
+
+- `/api/search` 恢复真正的全文分节检索：构建期正文分片接入服务端，支持标题、小节、正文、标签与别名，同一笔记最多返回 2 节；`/api/stats` 返回真实小节数。
+- 说说页配图路径被整体 URL 编码导致 404，现已按路径分段生成。
+- 并发注册可能产生重复邮箱或双管理员，注册流程改为串行化并在写入前二次判重。
+- 畸形百分号编码请求从 500 改为 400。
+
+### Changed
+
+- 头像与 favicon 压缩：头像 184 KB → 17 KB，favicon 96 KB → 8.7 KB。
+- 未发布字体源料（`NotoSansSC-subset.woff2`、`noto-ext-range.txt`）不再复制到构建产物。
+- 搜索面板首次搜索先用标题/标签/别名即时出结果，再异步补充全文命中。
+- 密码长度限制为 8-128 位；限流桶增加过期清理；静态文件改为流式响应。
+
+### Added
+
+- `npm test`：Node 内置测试，覆盖 Markdown 管线、隐私脱敏与内容关系构建。
+- `npm run check` 增加全站静态资源引用审计。
 
 ## [1.3.0] - 2026-11-30
 

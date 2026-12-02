@@ -1570,7 +1570,7 @@ export function momentsPage(ctx) {
 
   const cards = list.map((m) => {
     const images = (m.images || [])
-      .map((src) => `<img src="${ctx.url(src)}" alt="说说配图" loading="lazy" decoding="async">`)
+      .map((src) => `<img src="${ctx.url(...String(src).split('/').filter(Boolean))}" alt="说说配图" loading="lazy" decoding="async">`)
       .join('');
     const tags = (m.tags || []).map((t) => `<span class="moment-tag">${escapeHtml(t)}</span>`).join('');
     return `<article class="moment-card">
