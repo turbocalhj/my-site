@@ -1,5 +1,26 @@
 # TURBO SPARK · 个人站点
 
+## 目录结构
+
+```
+build.js              构建编排：两遍渲染、搜索索引、SEO、预压缩与产物统计
+serve.js              零依赖静态服务器（MIME / ETag / 压缩 / 缓存 / 路径防护）
+src/core/vault.js     内容扫描、frontmatter 解析与双链索引
+src/core/privacy.js   公开前的内容审查与替换
+src/core/markdown.js  渲染管线：占位屏蔽 → 双链 → marked → 锚点校验 → 图片懒加载
+src/site/layout.js    HTML 外壳、导航、TOC、搜索面板与 SEO 元信息
+src/site/pages.js     首页、知识库、项目、游戏库、电竞、友链、关于等页面
+src/client/           全站样式与交互脚本（设计令牌、明暗主题、搜索、粒子、PWA）
+src/islands/          React 岛屿：知识库 / 游戏库 / 电竞
+src/static/           manifest 与 Service Worker
+server/               可选后端：静态托管 + 账号 / 统计 / 留言接口
+test/                 Node 内置测试：Markdown、脱敏与内容关系
+data/                 内容模型与公开数据快照
+scripts/              抓取与链接审计脚本
+dist/                 构建产物（已 gitignore）
+```
+
+
 一个把工程实践整理成网站的个人项目：项目档案记录交付过程与工程决策，知识库沉淀技术主线与方法，游戏与电竞作为兴趣旁支。整站静态生成、离线可用，构建产物 162 个 HTML 页面。
 
 它同时也是我对「内容如何变成产品」的一次完整实践——从解析、渲染、检索，到主题、动效、部署与发布流程，全部自己实现。
@@ -115,25 +136,6 @@ SITE_VAULT=.vault npm run build
 
 更新公告由 `npm run updates` 从 `docs/devlog.md` 生成草稿；确认后运行 `npm run updates -- --write` 合并到 `data/updates.json`。
 
-## 目录结构
-
-```
-build.js              构建编排：两遍渲染、搜索索引、SEO、预压缩与产物统计
-serve.js              零依赖静态服务器（MIME / ETag / 压缩 / 缓存 / 路径防护）
-src/core/vault.js     内容扫描、frontmatter 解析与双链索引
-src/core/privacy.js   公开前的内容审查与替换
-src/core/markdown.js  渲染管线：占位屏蔽 → 双链 → marked → 锚点校验 → 图片懒加载
-src/site/layout.js    HTML 外壳、导航、TOC、搜索面板与 SEO 元信息
-src/site/pages.js     首页、知识库、项目、游戏库、电竞、友链、关于等页面
-src/client/           全站样式与交互脚本（设计令牌、明暗主题、搜索、粒子、PWA）
-src/islands/          React 岛屿：知识库 / 游戏库 / 电竞
-src/static/           manifest 与 Service Worker
-server/               可选后端：静态托管 + 账号 / 统计 / 留言接口
-test/                 Node 内置测试：Markdown、脱敏与内容关系
-data/                 内容模型与公开数据快照
-scripts/              抓取与链接审计脚本
-dist/                 构建产物（已 gitignore）
-```
 
 ## 文档
 
