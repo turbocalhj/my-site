@@ -2,6 +2,14 @@
 
 本项目从 v1.1.0 起遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 与 [Keep a Changelog](https://keepachangelog.com/lang/zh-CN/1.1.0/)；正式版本在合并 main 后打 `vX.Y.Z` tag。
 
+## [1.5.0] - 2026-12-02
+
+### Added
+
+- 首页站点入口卡片底部新增音乐播放器：封面、曲名/歌手、播放/暂停、进度、时间、音量/静音，支持多曲目与上下曲。
+- `data/music.json` 歌单配置正式接入构建；默认内置原创 24 秒 P3R 风格循环 `memento-loop.wav` 与封面。
+- 首次进入首页时，点击进入封面即可启动播放；浏览器限制自动播放时显示提示，点击播放器或页面即可继续。
+
 ## [1.4.1] - 2026-12-02
 
 ### Fixed

@@ -75,6 +75,145 @@
     setInterval(tick, 1000);
   }
 
+  /* ---------- 首页音乐播放器 ---------- */
+  const music = $('[data-music-player]');
+  if (music) {
+    const audio = $('[data-music-audio]', music);
+    const dataEl = $('[data-music-data]', music);
+    let tracks = [];
+    try { tracks = JSON.parse(dataEl ? dataEl.textContent : '[]'); } catch { tracks = []; }
+    if (audio && tracks.length) {
+      const titleEl = $('[data-music-title]', music);
+      const artistEl = $('[data-music-artist]', music);
+      const coverEl = $('[data-music-cover]', music);
+      const toggle = $('[data-music-toggle]', music);
+      const icon = $('[data-music-icon]', music);
+      const seek = $('[data-music-seek]', music);
+      const timeEl = $('[data-music-time]', music);
+      const volume = $('[data-music-volume]', music);
+      const mute = $('[data-music-mute]', music);
+      const hint = $('[data-music-hint]', music);
+      let index = 0;
+      let userPaused = false;
+
+      const fmt = (value) => {
+        const seconds = Math.max(0, Math.floor(Number(value) || 0));
+        return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      };
+      const setIcon = (playing) => {
+        if (icon) icon.textContent = playing ? '❚❚' : '▶';
+        if (toggle) toggle.setAttribute('aria-label', playing ? '暂停' : '播放');
+        music.classList.toggle('is-playing', playing);
+      };
+      const unbindUnlock = () => {
+        ['pointerdown', 'keydown', 'touchstart'].forEach((name) => window.removeEventListener(name, unlock));
+      };
+      const playAudio = async () => {
+        try {
+          await audio.play();
+          music.classList.remove('is-blocked');
+          if (hint) hint.hidden = true;
+          setIcon(true);
+          unbindUnlock();
+        } catch {
+          music.classList.add('is-blocked');
+          if (hint) hint.hidden = false;
+          setIcon(false);
+        }
+      };
+      const pauseAudio = () => {
+        userPaused = true;
+        audio.pause();
+        setIcon(false);
+      };
+      const sync = () => {
+        const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+        const current = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+        const progress = duration ? `${(current / duration) * 100}%` : '0%';
+        if (seek) {
+          seek.value = duration ? String(Math.round((current / duration) * 1000)) : '0';
+          seek.style.setProperty('--music-progress', progress);
+        }
+        if (timeEl) timeEl.textContent = `${fmt(current)} / ${fmt(duration)}`;
+      };
+      const loadTrack = (next, autoplay = false) => {
+        index = (next + tracks.length) % tracks.length;
+        const track = tracks[index];
+        audio.src = track.src;
+        audio.loop = tracks.length === 1;
+        if (titleEl) titleEl.textContent = track.title || '未命名';
+        if (artistEl) artistEl.textContent = track.artist || '';
+        if (coverEl) {
+          if (track.cover) {
+            coverEl.src = track.cover;
+            coverEl.hidden = false;
+          } else {
+            coverEl.hidden = true;
+          }
+        }
+        sync();
+        if (autoplay) playAudio();
+      };
+      const unlock = (event) => {
+        if (event && music.contains(event.target)) return;
+        unbindUnlock();
+        if (!userPaused && audio.paused) playAudio();
+      };
+
+      ['pointerdown', 'keydown', 'touchstart'].forEach((name) => {
+        window.addEventListener(name, unlock, { passive: name !== 'keydown' });
+      });
+      loadTrack(0, false);
+      audio.volume = 0.55;
+      if (volume) volume.value = '55';
+      setIcon(false);
+      playAudio();
+
+      if (toggle) {
+        toggle.addEventListener('click', () => {
+          if (audio.paused) {
+            userPaused = false;
+            playAudio();
+          } else {
+            pauseAudio();
+          }
+        });
+      }
+      if (seek) {
+        seek.addEventListener('input', () => {
+          if (Number.isFinite(audio.duration) && audio.duration) {
+            audio.currentTime = (Number(seek.value) / 1000) * audio.duration;
+          }
+        });
+      }
+      if (volume) {
+        volume.addEventListener('input', () => {
+          audio.volume = Number(volume.value) / 100;
+          audio.muted = false;
+          if (mute) mute.textContent = audio.volume > 0 ? '🔊' : '🔇';
+        });
+      }
+      if (mute) {
+        mute.addEventListener('click', () => {
+          audio.muted = !audio.muted;
+          mute.textContent = audio.muted ? '🔇' : '🔊';
+        });
+      }
+      const prev = $('[data-music-prev]', music);
+      const next = $('[data-music-next]', music);
+      if (prev) prev.addEventListener('click', () => loadTrack(index - 1, true));
+      if (next) next.addEventListener('click', () => loadTrack(index + 1, true));
+      audio.addEventListener('timeupdate', sync);
+      audio.addEventListener('loadedmetadata', sync);
+      audio.addEventListener('play', () => setIcon(true));
+      audio.addEventListener('pause', () => setIcon(false));
+      audio.addEventListener('ended', () => {
+        if (tracks.length > 1) loadTrack(index + 1, true);
+      });
+
+    }
+  }
+
   /* ---------- 首页顶栏：离开主视觉后转为实心玻璃 ---------- */
   const topbar = $('.topbar');
   const hero = $('.home-hero');

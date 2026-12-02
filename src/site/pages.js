@@ -212,6 +212,41 @@ export function reloadPage(ctx) {
         <span class="home-link-arrow" aria-hidden="true">→</span>
       </a>`;
 
+  const resolveMusicUrl = (value) => /^https?:\/\//i.test(String(value || ''))
+    ? String(value)
+    : ctx.url(...String(value || '').split('/').filter(Boolean));
+  const musicTracks = (ctx.music && Array.isArray(ctx.music.tracks) ? ctx.music.tracks : [])
+    .filter((track) => track && track.src)
+    .map((track) => ({
+      ...track,
+      src: resolveMusicUrl(track.src),
+      cover: track.cover ? resolveMusicUrl(track.cover) : '',
+    }));
+  const music = musicTracks.length ? `<div class="home-music" data-music-player data-no-reveal>
+        <div class="home-music-head"><span>NOW PLAYING</span><em>BGM</em></div>
+        <div class="home-music-body">
+          ${musicTracks[0].cover
+            ? `<img class="home-music-cover" src="${musicTracks[0].cover}" alt="" width="48" height="48" loading="lazy">`
+            : '<span class="home-music-cover is-fallback" aria-hidden="true">♪</span>'}
+          <div class="home-music-meta"><b data-music-title>${escapeHtml(musicTracks[0].title || '未命名')}</b><span data-music-artist>${escapeHtml(musicTracks[0].artist || '')}</span></div>
+          <button class="home-music-toggle" type="button" data-music-toggle aria-label="播放"><span class="home-music-icon" data-music-icon>▶</span></button>
+        </div>
+        <input class="home-music-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="播放进度" data-music-seek>
+        <div class="home-music-foot">
+          <span class="home-music-time" data-music-time>0:00 / 0:00</span>
+          <div class="home-music-controls">
+            ${musicTracks.length > 1
+              ? '<button class="home-music-btn" type="button" data-music-prev aria-label="上一首">⏮</button><button class="home-music-btn" type="button" data-music-next aria-label="下一首">⏭</button>'
+              : ''}
+            <button class="home-music-btn" type="button" data-music-mute aria-label="静音">🔊</button>
+            <input class="home-music-volume" type="range" min="0" max="100" value="55" aria-label="音量" data-music-volume>
+          </div>
+        </div>
+        <p class="home-music-hint" data-music-hint hidden>浏览器限制自动播放，点击播放</p>
+        <audio data-music-audio preload="auto" playsinline></audio>
+        <script type="application/json" data-music-data>${JSON.stringify(musicTracks).replace(/</g, '\\u003c')}</script>
+      </div>` : '';
+
   const works = featured.map((pr, i) => `<a class="home-work" href="${pr.pageHref}">
       <span class="hw-no">0${i + 1}</span>
       <div class="hw-body">
@@ -272,13 +307,16 @@ export function reloadPage(ctx) {
         <div class="home-clock-time" id="home-clock-time">00:00</div>
         <div class="home-clock-meta"><span>DARK HOUR</span><span>LOCAL TIME</span></div>
       </div>
-      <nav class="glass home-links" aria-label="站点入口">
-        <div class="home-links-head"><span>站点入口</span><em>DESTINATIONS</em></div>
-        ${link(ctx.url('projects', 'index.html'), icon.projects, '项目档案', 'PROJECTS', totalProjects)}
-        ${link(ctx.url('knowledge', 'index.html'), icon.knowledge, '知识库', 'KNOWLEDGE', stats.notes)}
-        ${link(ctx.url('archive.html'), icon.archive, '档案库', 'ARCHIVE', stats.folders)}
-        ${link(ctx.url('about.html'), icon.about, '关于本站', 'ABOUT', '01')}
-      </nav>
+      <div class="glass home-links">
+        <nav class="home-links-nav" aria-label="站点入口">
+          <div class="home-links-head"><span>站点入口</span><em>DESTINATIONS</em></div>
+          ${link(ctx.url('projects', 'index.html'), icon.projects, '项目档案', 'PROJECTS', totalProjects)}
+          ${link(ctx.url('knowledge', 'index.html'), icon.knowledge, '知识库', 'KNOWLEDGE', stats.notes)}
+          ${link(ctx.url('archive.html'), icon.archive, '档案库', 'ARCHIVE', stats.folders)}
+          ${link(ctx.url('about.html'), icon.about, '关于本站', 'ABOUT', '01')}
+        </nav>
+        ${music}
+      </div>
     </aside>
   </div>
 </section>
