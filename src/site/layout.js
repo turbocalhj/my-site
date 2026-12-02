@@ -99,17 +99,27 @@ export const ALL_SECTIONS = [...new Set([
   'account', 'login', 'register', 'admin', 'tutorials', 'about', '404',
 ])];
 
+const layerFilesCache = new Map();
 export function layerFilesForSection(section, staticMode = false) {
-  return LAYER_FILES.filter((f) => (!staticMode || !f.startsWith('account/')) && layerAllowed(f, section));
+  const key = `${section}:${staticMode}`;
+  if (!layerFilesCache.has(key)) {
+    layerFilesCache.set(key, LAYER_FILES.filter((f) => (!staticMode || !f.startsWith('account/')) && layerAllowed(f, section)));
+  }
+  return layerFilesCache.get(key);
 }
 
+const layerVersionCache = new Map();
 function computeLayerBundleVersion(files) {
+  const key = files.join('|');
+  if (layerVersionCache.has(key)) return layerVersionCache.get(key);
   const hash = crypto.createHash('sha1');
   for (const f of files) {
     hash.update(f);
     try { hash.update(fs.readFileSync(path.join(LAYER_DIR, f))); } catch { /* 忽略缺失图层 */ }
   }
-  return hash.digest('hex').slice(0, 8);
+  const version = hash.digest('hex').slice(0, 8);
+  layerVersionCache.set(key, version);
+  return version;
 }
 
 const WAVES = `<svg class="waves" xmlns="http://www.w3.org/2000/svg" viewBox="0 24 150 28" preserveAspectRatio="none">

@@ -10,7 +10,7 @@
 |---|---|
 | 内容工程 | 自建 Markdown 管线：frontmatter、`[[双链]]` 四级回退解析、代码块占位防误解析、标题锚点 slug 与重名去重 |
 | 构建系统 | 两遍渲染：第一遍收集标题锚点，第二遍校验跨页链接；无效锚点自动降级并写入构建报告，不留静默死链 |
-| 质量保障 | 自写链接审计脚本，扫描全部产物页面的内链、页内锚点与静态资产；资源 URL 按内容哈希刷新缓存 |
+| 质量保障 | 自写链接审计脚本，扫描全部产物页面的内链、页内锚点与静态资源引用；核心内容管线有 Node 内置测试 |
 | 前端架构 | 主体零框架，筛选类交互用 React 19 增量岛屿；原生 CSS 设计令牌、明暗主题、响应式与 View Transition |
 | 服务与接口 | 零依赖 Node `http` 服务：MIME、ETag、Brotli/gzip 协商、缓存策略、路径越界防护；可选账号后台含 scrypt 密码、HMAC 会话与限流 |
 | 数据与离线 | GitHub 元数据与内容模型全部落成 JSON 快照，断网可复现同一份站点；Service Worker 提供离线回退 |
@@ -79,15 +79,16 @@ npm run dev        # 构建 + 本地服务 → http://localhost:5173
 
 | 命令 | 作用 |
 |---|---|
-| `npm run build` | 生成 `dist/`，输出统计与失效锚点报告 |
+| `npm run build` | 生成 `dist/`；失效锚点与警告会输出，成功保持静默 |
 | `npm run serve` | 只起静态服务器（零依赖） |
-| `npm run check` | 审计全部产物的内链、页内锚点与静态资产 |
+| `npm run check` | 审计全部产物的内链、页内锚点与静态资源引用 |
+| `npm test` | Node 内置测试运行器，覆盖 Markdown 管线、脱敏与关系构建 |
 | `npm run refresh` | 重新抓取 GitHub 元数据与 README 快照 |
 | `npm run updates` | 从开发日志生成更新公告草稿（`-- --write` 合并） |
 | `npm run vault` | 同步 Obsidian 知识库到 `.vault/`（已 gitignore） |
 | `npm run api` | 可选：启动账号与后台接口（5173，可用 `PORT` 覆盖） |
 
-当前 `npm run check` 覆盖 162 个页面、24,250 条链接，全部可达。
+当前 `npm run check` 覆盖 162 个页面、24,250 条链接与 2,112 个静态资源引用，全部可达。
 
 ## 部署模式与知识库
 
@@ -127,6 +128,7 @@ src/client/           全站样式与交互脚本（设计令牌、明暗主题�
 src/islands/          React 岛屿：知识库 / 游戏库 / 电竞
 src/static/           manifest 与 Service Worker
 server/               可选后端：静态托管 + 账号 / 统计 / 留言接口
+test/                 Node 内置测试：Markdown、脱敏与内容关系
 data/                 内容模型与公开数据快照
 scripts/              抓取与链接审计脚本
 dist/                 构建产物（已 gitignore）

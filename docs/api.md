@@ -1,8 +1,8 @@
 # TURBO SPARK 接口文档
 
-- 版本：v1.2.1
+- 版本：v1.3.1
 - 服务：`node server/index.js`（`npm run api`）
-- 默认地址：`http://127.0.0.1:8787`
+- 默认地址：`http://127.0.0.1:5173`
 - 数据格式：请求与响应均为 `application/json; charset=utf-8`
 - 维护规则：**改接口必须同步改本文档**，并在 `docs/devlog.md` 记录日期与影响面。
 
@@ -53,8 +53,10 @@
 读取构建生成的搜索索引统计。
 
 ```json
-{ "notes": 93, "sections": 1565, "projects": 13, "builtAt": "2026-11-27T06:20:00.000Z" }
+{ "notes": 93, "sections": 1565, "projects": 13, "builtAt": "2026-12-02T02:20:00.000Z" }
 ```
+
+`sections` 为搜索索引中的正文小节总数。
 
 ### `GET /api/search?q=<关键词>&limit=<1-50>`
 
@@ -64,10 +66,21 @@
 {
   "q": "导航",
   "results": [
-    { "note": "技术/前端", "title": "导航", "sec": "移动端", "href": "/knowledge/xxx.html#移动端", "text": "…" }
+    {
+      "note": "技术/前端",
+      "title": "导航",
+      "section": "移动端",
+      "sec": "移动端",
+      "folder": "技术",
+      "href": "/notes/技术/前端.html#移动端",
+      "score": 7,
+      "snippet": "…围绕关键词截取的正文片段…"
+    }
   ]
 }
 ```
+
+检索范围包含标题、小节标题、正文、标签与别名；同一篇笔记最多返回 2 个命中小节。
 
 ### `POST /api/contact`
 
@@ -114,7 +127,7 @@
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `email` | 是 | 唯一，邮箱格式 |
-| `password` | 是 | ≥ 8 位，scrypt 加盐存储 |
+| `password` | 是 | 8-128 位，scrypt 加盐存储 |
 | `name` | 否 | ≤ 40 字，缺省用邮箱前缀 |
 | `setupToken` | 否 | 首个用户且服务端设置了 `ADMIN_SETUP_TOKEN` 时必填 |
 
@@ -132,7 +145,7 @@
 
 ### `POST /api/auth/logout`
 
-清 Cookie 并递增 `sessionVersion`，使该用户所有旧会话失效。
+清除当前会话 Cookie。
 
 ```json
 { "ok": true }
@@ -178,7 +191,7 @@
 }
 ```
 
-`build.status`：`idle` / `running` / `done` / `failed`。
+`build.status`：`idle` / `running` / `done` / `error`。
 
 ### `GET /api/admin/config`
 

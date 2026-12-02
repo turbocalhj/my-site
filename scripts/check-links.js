@@ -22,10 +22,23 @@ for (const f of files) {
 }
 
 let checked = 0;
+let assetsChecked = 0;
 const bad = [];
+const RESOURCE_RE = /<(?:link|script|img|source)\b[^>]*\b(?:href|src)="([^"]+)"/g;
 for (const f of files) {
   const html = fs.readFileSync(f, 'utf8');
   const rel = path.relative(DIST, f).replace(/\\/g, '/');
+  for (const m of html.matchAll(RESOURCE_RE)) {
+    const raw = m[1];
+    assetsChecked++;
+    if (/^(?:https?:|data:|blob:|mailto:|tel:|javascript:|\/\/|#)/i.test(raw)) continue;
+    const rawPath = raw.split('#')[0].split('?')[0];
+    if (!rawPath) continue;
+    const target = rawPath.startsWith('/')
+      ? path.join(DIST, rawPath.replace(/^\/+/, ''))
+      : path.join(path.dirname(f), rawPath);
+    if (!fs.existsSync(target)) bad.push(`${rel}: 资源缺失 ${raw}`);
+  }
   for (const m of html.matchAll(/<a [^>]*href="([^"]+)"/g)) {
     const href = m[1];
     checked++;
@@ -55,12 +68,7 @@ for (const f of files) {
   }
 }
 
-const assets = [...fs.readFileSync(path.join(DIST, 'index.html'), 'utf8').matchAll(/(src|href)="\/assets\/([^"]+)"/g)].map((m) => m[2].split('?')[0]);
-for (const a of new Set(assets)) {
-  if (!fs.existsSync(path.join(DIST, 'assets', a))) bad.push(`资产缺失: ${a}`);
-}
-
-console.log(`扫描 ${files.length} 个 HTML，检查 ${checked} 个链接`);
+console.log(`扫描 ${files.length} 个 HTML，检查 ${checked} 个链接、${assetsChecked} 个资源`);
 if (bad.length) {
   console.log(`\n✗ ${bad.length} 个问题：`);
   for (const b of [...new Set(bad)].slice(0, 40)) console.log('  - ' + b);
