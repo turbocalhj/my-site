@@ -122,7 +122,7 @@ const WAVES = `<svg class="waves" xmlns="http://www.w3.org/2000/svg" viewBox="0 
   </g>
 </svg>`;
 
-export function renderPage({ ctx, title, desc, section, content, sidebar, toc, breadcrumb, bodyClass = '', scripts = [], jsonLd = null, noindex = false, layers = true }) {
+export function renderPage({ ctx, title, desc, section, content, sidebar, toc, breadcrumb, crumbs = null, bodyClass = '', scripts = [], jsonLd = null, noindex = false, layers = true }) {
   const { url } = ctx;
   const assetVersion = (rel) => (ctx.assetVersion ? ctx.assetVersion(rel) : '0');
   const pageHref = (file) => url(file.split('/').filter(Boolean));
@@ -208,11 +208,15 @@ ${noindex ? '<meta name="robots" content="noindex,nofollow">' : ''}
 <meta property="og:url" content="__CANONICAL__">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="__SITE_URL__${url('assets', 'og-cover.jpg')}?v=${assetVersion('src/assets/og-cover.jpg')}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${escapeHtml(ctx.profile.site.title)} · ${escapeHtml(ctx.profile.site.tagline)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escapeHtml(title)}">
 <meta name="twitter:description" content="${escapeHtml(desc || ctx.profile.site.description)}">
 <meta name="twitter:image" content="__SITE_URL__${url('assets', 'og-cover.jpg')}?v=${assetVersion('src/assets/og-cover.jpg')}">
+<meta name="twitter:image:type" content="image/jpeg">
 <meta name="twitter:image:alt" content="${escapeHtml(ctx.profile.site.title)} · ${escapeHtml(ctx.profile.site.tagline)}">
 <script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org',
@@ -223,6 +227,16 @@ ${noindex ? '<meta name="robots" content="noindex,nofollow">' : ''}
     inLanguage: 'zh-CN',
     author: { '@type': 'Person', name: ctx.profile.person.name, url: ctx.profile.github },
   }).replace(/</g, '\\u003c')}</script>
+${crumbs && crumbs.length ? `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((c, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: c.name,
+      item: c.url.startsWith('__SITE_URL__') ? c.url : ('__SITE_URL__' + c.url),
+    })),
+  }).replace(/</g, '\\u003c')}</script>` : ''}
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 <link rel="icon" href="${url('assets', 'p3r', 'favicon.ico')}" sizes="any">
 ${section === 'home' ? `<link rel="preload" as="image" href="${url('assets', 'global-bg.jpg')}?v=${assetVersion('src/assets/global-bg.jpg')}" fetchpriority="high">` : ''}

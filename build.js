@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
+import os from 'node:os';
+import { promisify } from 'node:util';
 import * as esbuild from 'esbuild';
 import { createEngine, renderPlainMarkdown, escapeHtml } from './src/core/markdown.js';
 import { loadVault, createLinkIndex } from './src/core/vault.js';
@@ -697,30 +699,51 @@ ${items}
 }
 
 /** 为文本类产物预生成 .br / .gz，供服务器按 Accept-Encoding 直接返回。 */
-function precompress() {
+const brotliAsync = promisify(zlib.brotliCompress);
+const gzipAsync = promisify(zlib.gzip);
+
+async function precompress() {
   if (process.env.NO_COMPRESS === '1') {
     console.log('  已跳过预压缩（NO_COMPRESS=1，静态托管自带 gzip 时用）');
     return 0;
   }
   const exts = new Set(['.html', '.css', '.js', '.json', '.xml', '.txt', '.svg']);
+  const files = [];
   const stack = [DIST];
-  let n = 0;
   while (stack.length) {
     const dir = stack.pop();
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, e.name);
       if (e.isDirectory()) { stack.push(abs); continue; }
       if (e.name.endsWith('.br') || e.name.endsWith('.gz')) continue;
-      if (!exts.has(path.extname(e.name).toLowerCase())) continue;
-      const buf = fs.readFileSync(abs);
-      fs.writeFileSync(abs + '.br', zlib.brotliCompressSync(buf, {
-        params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 },
-      }));
-      fs.writeFileSync(abs + '.gz', zlib.gzipSync(buf, { level: 9 }));
-      n++;
+      if (exts.has(path.extname(e.name).toLowerCase())) files.push(abs);
     }
   }
-  return n;
+  // Brotli quality 11 是 CPU 密集操作：按 CPU 核数开并发池，线程数封顶避免内存抖动。
+  const workers = Math.max(2, Math.min(8, (os.availableParallelism?.() || os.cpus().length || 2) - 1));
+  let cursor = 0;
+  async function worker() {
+    while (cursor < files.length) {
+      const abs = files[cursor++];
+      try {
+        const buf = await fs.promises.readFile(abs);
+        const [br, gz] = await Promise.all([
+          brotliAsync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }),
+          gzipAsync(buf, { level: 9 }),
+        ]);
+        await Promise.all([
+          fs.promises.writeFile(abs + '.br', br),
+          fs.promises.writeFile(abs + '.gz', gz),
+        ]);
+      } catch (err) {
+        console.warn('! 预压缩失败:', path.relative(DIST, abs), err.message);
+      }
+    }
+  }
+  const started = Date.now();
+  await Promise.all(Array.from({ length: workers }, worker));
+  console.log(`  预压缩 ${files.length} 个文件（并发 ${workers}）耗时 ${Date.now() - started}ms`);
+  return files.length;
 }
 
-precompress();
+await precompress();

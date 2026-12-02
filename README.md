@@ -20,7 +20,7 @@
 
 | 层 | 选用 | 说明 |
 |---|---|---|
-| 运行时与构建 | Node.js 24（ESM）、esbuild | 纯 Node 脚本两遍渲染；esbuild 把 React 岛屿打成 `islands.js` |
+| 运行时与构建 | Node.js 22+（ESM）、esbuild | 纯 Node 脚本两遍渲染；esbuild 把 React 岛屿打成 `islands.js` |
 | Markdown 管线 | marked、marked-highlight、highlight.js、js-yaml | frontmatter、双链、代码块、表格与标题锚点 |
 | 前端 | React 19 增量岛屿、原生 ES Modules | 只有筛选与列表交互挂 React，其余零框架 |
 | 样式 | 原生 CSS 设计令牌、明暗主题、响应式 | 无 UI 框架；Noto Sans SC / Urbanist / JetBrains Mono 自托管 |
@@ -28,6 +28,18 @@
 | 数据 | JSON 快照（仓库、游戏、电竞、友链、内容模型） | 全部构建期读取，断网可复现 |
 | 服务 | 零依赖 Node `http` 服务器 | MIME / ETag / 压缩协商 / 缓存 / 路径防护 |
 | 部署 | 静态托管或自托管 | `siteUrl` 可配置，sitemap、canonical、RSS 自动生成 |
+
+## 本地运行
+
+需要 Node.js 22 或更高版本（项目使用 `import.meta.dirname`、`os.availableParallelism()` 等较新 API）。
+
+```bash
+npm install
+npm run build       # 生成 dist/
+npm run dev         # 构建并启动带 API 的服务器（127.0.0.1:5173）
+npm run dev:static  # 构建并启动纯静态服务器
+npm run check       # 全站链接审计
+```
 
 一句话概括：**构建期干重活，浏览器只跑必要交互，数据全部本地快照。**
 

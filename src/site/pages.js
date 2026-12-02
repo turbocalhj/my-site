@@ -534,6 +534,12 @@ export function notePage(ctx, note, rendered) {
   ${comments}
 </article>`;
   const plainText = (rendered.sections.find((s) => s.t)?.t || '').replace(/\s+/g, ' ').trim();
+  const crumbs = [
+    { name: '首页', url: '__SITE_URL__/' },
+    { name: '知识库', url: ctx.url('knowledge', 'index.html') },
+    ...(note.folder ? [{ name: note.folder, url: folderHref }] : []),
+    { name: note.title, url: noteUrl(ctx, note.id) },
+  ];
   return renderPageWrap(ctx, {
     title: `${note.title} · 知识库`,
     desc: clipSummary(plainText, 120),
@@ -542,6 +548,7 @@ export function notePage(ctx, note, rendered) {
     sidebar: buildSidebar(ctx, note.id),
     toc: rendered.toc,
     breadcrumb: `${folderCrumb}<span>/</span><span class="crumb-current">${escapeHtml(note.base)}</span>`,
+    crumbs,
     bodyClass: 'page-note',
     scripts: giscusReady ? [ctx.url('assets', 'giscus.js')] : [],
     jsonLd: {
@@ -668,6 +675,11 @@ ${pr.readmeHtml ? `<section class="band"><h2 class="band-title">README</h2><div 
     desc: pr.tagline,
     section: 'projects',
     content,
+    crumbs: [
+      { name: '首页', url: '__SITE_URL__/' },
+      { name: '项目', url: ctx.url('projects', 'index.html') },
+      { name: pr.display, url: pr.pageHref },
+    ],
     bodyClass: 'page-project',
   });
 }
@@ -710,6 +722,11 @@ ${projectRelationBlock(ctx, pr)}
     desc: pr.tagline,
     section: 'projects',
     content,
+    crumbs: [
+      { name: '首页', url: '__SITE_URL__/' },
+      { name: '项目', url: ctx.url('projects', 'index.html') },
+      { name: pr.display, url: pr.pageHref },
+    ],
     bodyClass: 'page-project',
   });
 }
