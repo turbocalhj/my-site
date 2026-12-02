@@ -1608,6 +1608,7 @@ export function momentsPage(ctx) {
 </section>
 ${adminUi ? `<div class="moments-admin-bar" data-moments-admin hidden>
   <div><b>管理员模式</b><span>在页面上直接编辑，保存后自动重建</span></div>
+  <span class="moments-admin-status" data-admin-status hidden></span>
   <button class="btn btn-primary" type="button" data-moment-new>写说说</button>
 </div>` : ''}
 <div class="moments-layout">

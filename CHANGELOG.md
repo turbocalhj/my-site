@@ -2,6 +2,12 @@
 
 本项目从 v1.1.0 起遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 与 [Keep a Changelog](https://keepachangelog.com/lang/zh-CN/1.1.0/)；正式版本在合并 main 后打 `vX.Y.Z` tag。
 
+## [1.4.1] - 2026-12-02
+
+### Fixed
+
+- 说说/待办保存后的状态提示显示在管理员工具条，不再藏在隐藏的编辑弹窗内。
+
 ## [1.4.0] - 2026-12-02
 
 ### Added

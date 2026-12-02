@@ -8,7 +8,7 @@
   const editor = $('#moment-editor');
   const form = $('#moment-form');
   const msg = $('[data-editor-msg]');
-  const saveBtn = $('[data-editor-save]');
+  const status = $('[data-admin-status]');
   let state = null;
   let editingId = null;
   let busy = false;
@@ -53,10 +53,16 @@
   }
 
   function setMessage(text, isError) {
-    if (!msg) return;
-    msg.textContent = text || '';
-    msg.hidden = !text;
-    msg.classList.toggle('is-error', !!isError);
+    if (msg) {
+      msg.textContent = text || '';
+      msg.hidden = !text;
+      msg.classList.toggle('is-error', !!isError);
+    }
+    if (status) {
+      status.textContent = text || '';
+      status.hidden = !text;
+      status.classList.toggle('is-error', !!isError);
+    }
   }
 
   function setBusy(next) {

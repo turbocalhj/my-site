@@ -73,6 +73,9 @@
 .page-moments .moments-admin-bar > div { display: flex; flex-direction: column; gap: 3px; }
 .page-moments .moments-admin-bar b { font-size: 12px; color: var(--accent-soft); letter-spacing: 0.12em; }
 .page-moments .moments-admin-bar span { font-size: 11px; color: var(--faint); }
+.page-moments .moments-admin-bar .moments-admin-status { margin-left: auto; color: var(--accent-soft); }
+.page-moments .moments-admin-bar .moments-admin-status.is-error { color: #ff9b9b; }
+.page-moments .moments-admin-bar .moments-admin-status[hidden] { display: none; }
 .page-moments .moment-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .page-moments .moment-actions[hidden] { display: none; }
 .page-moments .moment-act {
